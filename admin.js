@@ -1,5 +1,5 @@
 import {auth,db,cfg,$,esc,initializeApp,getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,onAuthStateChanged,doc,getDoc,setDoc,updateDoc,deleteDoc,getDocs,collection,collectionGroup,writeBatch} from "./firebase.js";
-const ADMIN='admin@lonely.web.id';
+const ADMIN=['admin@lonely.web.id','admins@lonely.web.id'];
 const emailDari=id=>{id=id.trim().toLowerCase();return id.includes('@')?id:`${id}@lonely.web.id`;};
 
 const LOGO='https://i.imgur.com/ztH8gA6.png'; // ganti dengan link imgur logo
@@ -14,12 +14,14 @@ const nilai=p=>{const k=kunci(p.kode);return k.length?Math.round(k.filter((x,n)=
 const gagal=e=>toast('Gagal: '+(e.code||e.message));
 function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3500);}
 
+
+const pesanAuth=e=>({'auth/invalid-credential':'ID atau sandi salah.','auth/invalid-login-credentials':'ID atau sandi salah.','auth/wrong-password':'ID atau sandi salah.','auth/user-not-found':'ID atau sandi salah.','auth/too-many-requests':'Terlalu banyak percobaan, tunggu beberapa menit.','auth/network-request-failed':'Koneksi bermasalah.','auth/operation-not-allowed':'Login Email/Password belum diaktifkan di Firebase.'}[e.code]||'Gagal masuk ('+(e.code||e.message)+').');
 /* ---------- login ---------- */
-$('masuk').addEventListener('click',()=>signInWithEmailAndPassword(auth,emailDari($('email').value),$('pass').value).catch(()=>{$('pesan').textContent='ID atau sandi salah.';}));
+$('masuk').addEventListener('click',()=>signInWithEmailAndPassword(auth,emailDari($('email').value),$('pass').value).catch(e=>{$('pesan').textContent=pesanAuth(e);}));
 $('pass').addEventListener('keydown',e=>{if(e.key==='Enter')$('masuk').click();});
 onAuthStateChanged(auth,async u=>{
   if(!u){$('login').hidden=false;$('app').hidden=true;return;}
-  let ok=(u.email||'').toLowerCase()===ADMIN; if(!ok){try{ok=(await getDoc(doc(db,'admins',u.uid))).exists();}catch(e){}}
+  let ok=ADMIN.includes((u.email||'').toLowerCase()); if(!ok){try{ok=(await getDoc(doc(db,'admins',u.uid))).exists();}catch(e){}}
   if(!ok){$('pesan').textContent='Akun '+u.email+' bukan admin.';await signOut(auth);return;}
   $('login').hidden=true;$('app').hidden=false;
   await muat();tampil('dashboard');
