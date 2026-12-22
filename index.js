@@ -1,6 +1,7 @@
 import {auth,db,$,esc,signInWithEmailAndPassword,doc,getDoc,getDocs,collection,setDoc,updateDoc,serverTimestamp} from "./firebase.js";
 const ADMIN='admin@lonely.web.id';
 const emailDari=id=>{id=id.trim().toLowerCase();return id.includes('@')?id:`${id}@lonely.web.id`;};
+const pesanAuth=e=>({'auth/invalid-credential':'ID atau sandi salah.','auth/invalid-login-credentials':'ID atau sandi salah.','auth/wrong-password':'ID atau sandi salah.','auth/user-not-found':'ID atau sandi salah.','auth/too-many-requests':'Terlalu banyak percobaan, tunggu beberapa menit.','auth/network-request-failed':'Koneksi bermasalah.','auth/operation-not-allowed':'Login Email/Password belum diaktifkan di Firebase.'}[e.code]||'Gagal masuk ('+(e.code||e.message)+').');
 let ujian, ref, jawab={}, ragu={}, i=0, habis, tik, namaPeserta='';
 
 // logo imgur gagal dimuat -> pakai teks
@@ -29,7 +30,7 @@ $('mulai').addEventListener('click', async () => {
   try{
     let user;
     try{ user=(await signInWithEmailAndPassword(auth,emailDari(id),pw)).user; }
-    catch(e){ $('pesan').textContent='ID atau sandi salah.'; $('mulai').disabled=false; return; }
+    catch(e){ $('pesan').textContent=pesanAuth(e); $('mulai').disabled=false; return; }
     const prof=await getDoc(doc(db,'users',user.uid));
     if(!prof.exists()){ $('pesan').textContent='Akun ini bukan peserta.'; $('mulai').disabled=false; return; }
     const {nama,kelas}=prof.data(); namaPeserta=nama;
