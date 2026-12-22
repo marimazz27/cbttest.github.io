@@ -18,4 +18,4 @@ export const db = getFirestore(app);
 export const $ = id => document.getElementById(id);
 export const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 // ID login diubah jadi email palsu, peserta tidak perlu tahu
-export const emailDari = id => `${id.trim().toLowerCase()}@cbt.test`;
+export const emailDari = id => `${id.trim().toLowerCase()}@lonely.web.id`;
