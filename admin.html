@@ -354,4 +354,6 @@ $('p-simpan').addEventListener('click',async()=>{
   const v={sekolah:$('p-sekolah').value.trim()||'Online CBT',kkm:Math.min(100,Math.max(0,+$('p-kkm').value||70)),umum:$('p-umum').value.trim()};
   try{await setDoc(doc(db,'pengaturan','umum'),v);Object.assign(S.set,v);toast('Pengaturan tersimpan.');}catch(e){gagal(e);}
 });
-</script></body></html>
+</script>
+</body>
+</html>
