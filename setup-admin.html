@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Setup Admin</title><link rel="stylesheet" href="index.css"></head>
+<body class="cbt"><div class="layar">
+  <div class="kartu">
+    <h2>Buat Akun Admin</h2><p class="sub">Dipakai sekali saja, lalu hapus file ini</p>
+    <label class="field pilih"><select id="em">
+      <option value="admin@lonely.web.id">admin@lonely.web.id</option>
+      <option value="admins@lonely.web.id">admins@lonely.web.id</option>
+    </select></label>
+    <label class="field"><input id="pw" type="text" placeholder="Sandi baru (min. 6 karakter)" autocomplete="off"></label>
+    <button id="buat" style="width:100%;margin-top:14px;padding:15px;border-radius:999px;border:2px solid #6aa4ff;background:linear-gradient(180deg,#1f6bff,#0a2fd1);color:#fff;font:800 1rem sans-serif">BUAT AKUN</button>
+    <p id="pesan"></p>
+  </div>
+</div>
+<script type="module">
+import {auth,$,createUserWithEmailAndPassword,signOut} from "./firebase.js";
+$('buat').addEventListener('click',async()=>{
+  const em=$('em').value,pw=$('pw').value;
+  if(pw.length<6) return $('pesan').textContent='Sandi minimal 6 karakter.';
+  try{
+    await createUserWithEmailAndPassword(auth,em,pw); await signOut(auth);
+    $('pesan').textContent='Akun '+em+' berhasil dibuat.'; $('pw').value='';
+  }catch(e){
+    $('pesan').textContent=e.code==='auth/email-already-in-use'?em+' sudah ada.':'Gagal: '+(e.code||e.message);
+  }
+});
+</script>
+</body>
+</html>
