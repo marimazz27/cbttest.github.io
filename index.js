@@ -1,12 +1,21 @@
-import {auth,db,$,esc,signInWithEmailAndPassword,doc,getDoc,getDocs,collection,setDoc,updateDoc,serverTimestamp} from "./firebase.js";
+import {auth,db,$,esc,signInWithEmailAndPassword,signOut,doc,getDoc,getDocs,collection,setDoc,updateDoc,serverTimestamp} from "./firebase.js";
 const ADMIN='admin@lonely.web.id';
 const emailDari=id=>{id=id.trim().toLowerCase();return id.includes('@')?id:`${id}@lonely.web.id`;};
 const pesanAuth=e=>({'auth/invalid-credential':'ID atau sandi salah.','auth/invalid-login-credentials':'ID atau sandi salah.','auth/wrong-password':'ID atau sandi salah.','auth/user-not-found':'ID atau sandi salah.','auth/too-many-requests':'Terlalu banyak percobaan, tunggu beberapa menit.','auth/network-request-failed':'Koneksi bermasalah.','auth/operation-not-allowed':'Login Email/Password belum diaktifkan di Firebase.'}[e.code]||'Gagal masuk ('+(e.code||e.message)+').');
-let ujian, ref, jawab={}, ragu={}, i=0, habis, tik, namaPeserta='';
+// acak tetap per peserta: seed dari uid+kode, jadi sama di semua perangkat; jawaban disimpan pakai nomor ASLI
+function seedDari(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function kocok(n,rnd){const a=[...Array(n).keys()];for(let k=n-1;k>0;k--){const j=Math.floor(rnd()*(k+1));[a[k],a[j]]=[a[j],a[k]];}return a;}
+let ujian, ref, jawab={}, ragu={}, i=0, habis, tik, namaPeserta='', urut=[], opsiUrut=[];
 
 // logo imgur gagal dimuat -> pakai teks
 $('logo').addEventListener('error',()=>{$('logo').hidden=true;$('logoteks').hidden=false;});
 $('logoU').addEventListener('error',()=>{$('logoU').hidden=true;$('logoUteks').hidden=false;});
+const MASKOT=''; // opsional: isi link gambar karakter (imgur) untuk layar Cek Akun
+if(MASKOT){$('maskot').src=MASKOT;$('maskot').hidden=false;$('cek').classList.add('ada-maskot');}
+$('thn').textContent=new Date().getFullYear();
+$('logoC').src=$('logo').getAttribute('src');
+$('logoC').addEventListener('error',()=>{$('logoC').hidden=true;$('logoCteks').hidden=false;});
 $('mata').addEventListener('click',()=>{
   const t=$('pass').type==='password';
   $('pass').type=t?'text':'password'; $('mata').classList.toggle('tampil',t);
@@ -23,6 +32,8 @@ $('mata').addEventListener('click',()=>{
   }catch(e){ $('kode').innerHTML='<option value="" disabled selected>Gagal memuat daftar</option>'; }
 })();
 
+let ctx=null; // data peserta di layar Cek Akun
+// ---- langkah 1: login lalu tampilkan Cek Akun (timer BELUM jalan) ----
 $('mulai').addEventListener('click', async () => {
   const id=$('uid').value.trim(), pw=$('pass').value, kode=$('kode').value;
   if(!id||!pw||!kode) return $('pesan').textContent='Isi ID, sandi, dan pilih mata pelajaran.';
@@ -38,7 +49,41 @@ $('mulai').addEventListener('click', async () => {
     if(!u.exists()) throw 0;
     ujian=u.data();
     ref=doc(db,'exams',kode,'peserta',user.uid);
-    let p=await getDoc(ref);
+    const p=await getDoc(ref);
+    if(p.exists()&&p.data().selesai) return tamat();
+    ctx={user,kode,id,nama,kelas,lanjut:p.exists()};
+    isiCek(); $('masuk').hidden=true; $('cek').hidden=false; window.scrollTo(0,0);
+  }catch(e){
+    console.error(e);
+    $('pesan').textContent='Gagal masuk. Cek koneksi dan coba lagi.';
+    $('mulai').disabled=false;
+  }
+});
+function isiCek(){
+  $('c-nama').textContent=ctx.nama; $('c-id').textContent=ctx.id;
+  $('c-mapel').textContent=ujian.judul||ctx.kode; $('c-kelas').textContent=ctx.kelas;
+  $('c-durasi').textContent=`${ujian.durasi} menit \u2022 ${ujian.soal.length} soal`;
+  $('mulaiTeks').textContent=ctx.lanjut?'Lanjutkan Ujian':'Mulai Ujian';
+  $('mulaiUjian').disabled=false; $('pesanCek').textContent='';
+}
+async function keluar(){
+  try{ await signOut(auth); }catch(e){}
+  ctx=null; $('pass').value=''; $('pesan').textContent=''; $('mulai').disabled=false;
+  $('cek').hidden=true; $('masuk').hidden=false;
+}
+$('logout').addEventListener('click',keluar);
+$('keluarUjian').addEventListener('click',keluar);
+$('salin').addEventListener('click',async()=>{
+  try{ await navigator.clipboard.writeText(ctx.id); $('pesanCek').textContent='ID peserta tersalin.'; }
+  catch(e){ $('pesanCek').textContent='Gagal menyalin.'; }
+});
+
+// ---- langkah 2: Mulai Ujian -> baru catat waktu mulai & buka soal ----
+$('mulaiUjian').addEventListener('click', async () => {
+  $('mulaiUjian').disabled=true; $('pesanCek').textContent='Memuat ujian...';
+  const {user,kode,id,nama,kelas}=ctx;
+  try{
+    const p=await getDoc(ref);
     if(!p.exists()) await setDoc(ref,{id,nama,kelas,jawab:{},mulai:serverTimestamp(),selesai:null});
     else if(p.data().selesai) return tamat();
     // ping = jam server, biar jam HP yang ngaco tidak berpengaruh
@@ -46,12 +91,15 @@ $('mulai').addEventListener('click', async () => {
     const d=(await getDoc(ref)).data();
     jawab=d.jawab; ragu=d.ragu||{};
     habis=Date.now()+ujian.durasi*60000-(d.ping.toMillis()-d.mulai.toMillis());
-    $('masuk').hidden=true; $('ujian').hidden=false;
+    const N=ujian.soal.length, rnd=mulberry32(seedDari(user.uid+kode));
+    if(ujian.acak===false){urut=[...Array(N).keys()];opsiUrut=ujian.soal.map(s=>[...s.o.keys()]);}
+    else{urut=kocok(N,rnd);opsiUrut=ujian.soal.map(s=>kocok(s.o.length,rnd));}
+    $('cek').hidden=true; $('ujian').hidden=false;
     isiHeader(); render(); waktu(); tik=setInterval(waktu,1000);
   }catch(e){
     console.error(e);
-    $('pesan').textContent='Gagal masuk. Cek koneksi dan coba lagi.';
-    $('mulai').disabled=false;
+    $('pesanCek').textContent='Gagal memulai ujian. Cek koneksi dan coba lagi.';
+    $('mulaiUjian').disabled=false;
   }
 });
 
@@ -61,15 +109,15 @@ function isiHeader(){
   $('logoU').src=$('logo').getAttribute('src');
 }
 function render(){
-  const s=ujian.soal[i], N=ujian.soal.length, t=Object.keys(jawab).length;
+  const N=ujian.soal.length, q=urut[i], s=ujian.soal[q], t=Object.keys(jawab).length;
   $('no').textContent=i+1;
   $('soal').textContent=s.q;
-  $('opsi').innerHTML=s.o.map((o,n)=>`<button class="opsi ${jawab[i]===n?'on':''}" data-n="${n}"><b>${'ABCDE'[n]}</b><span>${esc(o)}</span></button>`).join('');
-  $('nomor').innerHTML=ujian.soal.map((_,n)=>`<button data-i="${n}" class="${n===i?'kini ':''}${n in ragu?'ragu':n in jawab?'isi':''}">${n+1}</button>`).join('');
+  $('opsi').innerHTML=opsiUrut[q].map((o,j)=>`<button class="opsi ${jawab[q]===o?'on':''}" data-n="${o}"><b>${'ABCDE'[j]}</b><span>${esc(s.o[o])}</span></button>`).join('');
+  $('nomor').innerHTML=urut.map((x,n)=>`<button data-i="${n}" class="${n===i?'kini ':''}${x in ragu?'ragu':x in jawab?'isi':''}">${n+1}</button>`).join('');
   $('prog').textContent=`${t} / ${N} soal`;
   $('barisi').style.width=`${t/N*100}%`;
-  $('badgeRagu').hidden=!(i in ragu);
-  $('ragu').classList.toggle('aktif',i in ragu);
+  $('badgeRagu').hidden=!(q in ragu);
+  $('ragu').classList.toggle('aktif',q in ragu);
   $('prev').disabled=i===0;
   $('nextTeks').textContent=i===N-1?'Selesai Ujian':'Selanjutnya';
 }
@@ -80,11 +128,11 @@ function simpan(){
     .then(()=>$('status').textContent='Tersimpan')
     .catch(()=>$('status').textContent='Gagal menyimpan, cek koneksi.');
 }
-$('opsi').addEventListener('click',e=>{const b=e.target.closest('[data-n]'); if(!b)return; jawab[i]=+b.dataset.n; render(); simpan();});
+$('opsi').addEventListener('click',e=>{const b=e.target.closest('[data-n]'); if(!b)return; jawab[urut[i]]=+b.dataset.n; render(); simpan();});
 $('nomor').addEventListener('click',e=>{const b=e.target.closest('[data-i]'); if(b) pindah(+b.dataset.i);});
 $('prev').addEventListener('click',()=>pindah(i-1));
 $('next').addEventListener('click',()=>{ i===ujian.soal.length-1 ? tanya() : pindah(i+1); });
-$('ragu').addEventListener('click',()=>{ if(i in ragu) delete ragu[i]; else ragu[i]=true; render(); simpan(); });
+$('ragu').addEventListener('click',()=>{ const q=urut[i]; if(q in ragu) delete ragu[q]; else ragu[q]=true; render(); simpan(); });
 $('selesaiBtn').addEventListener('click',tanya);
 function tanya(){
   const kosong=ujian.soal.length-Object.keys(jawab).length, r=Object.keys(ragu).length;
@@ -101,4 +149,4 @@ function waktu(){
   $('timer').classList.toggle('kritis',t<300);
   if(!t){clearInterval(tik); kirim();}
 }
-function tamat(){clearInterval(tik); $('masuk').hidden=$('ujian').hidden=true; $('selesai').hidden=false;}
+function tamat(){clearInterval(tik); $('masuk').hidden=$('cek').hidden=$('ujian').hidden=true; $('selesai').hidden=false;}
