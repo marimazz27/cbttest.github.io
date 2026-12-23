@@ -81,18 +81,55 @@ function donat(a){
 }
 
 /* ---------- kelola soal ---------- */
-let eIdx=-1;
+let eIdx=-1,eImg='';
+const G={};
+const amanUrl=u=>/^https?:\/\//i.test(u)||/^[\w\-./%]+$/.test(u);
+async function srcAdmin(r){
+  if(!r.startsWith('fs:'))return amanUrl(r)?r:'';
+  const id=r.slice(3);
+  if(!G[id])G[id]=(await getDoc(doc(db,'gambar',id))).data().data;
+  return G[id];
+}
+// kecilkan foto (maks 900px, JPEG) supaya muat di Firestore
+function kecil(file){
+  return new Promise((ok,no)=>{
+    const u=URL.createObjectURL(file),im=new Image();
+    im.onerror=()=>no(new Error('File bukan gambar yang bisa dibaca.'));
+    im.onload=()=>{
+      for(const [m,q] of [[900,.72],[700,.55],[500,.45]]){
+        const r=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');
+        c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);
+        const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
+        const t=c.toDataURL('image/jpeg',q);
+        if(t.length<800000){URL.revokeObjectURL(u);return ok(t);}
+      }
+      no(new Error('Gambar terlalu besar, kecilkan dulu.'));
+    };
+    im.src=u;
+  });
+}
+async function previewGambar(){
+  const p=$('ks-prev'),f=$('ks-file').files[0],u=$('ks-imgurl').value.trim();
+  let src='';
+  try{src=f?URL.createObjectURL(f):(u&&amanUrl(u)?u:(eImg.startsWith('fs:')?await srcAdmin(eImg):''));}catch(e){}
+  p.innerHTML=src?'<img class="gprev" alt=""><button type="button" class="btn bahaya kecil" id="ks-hpsimg">Hapus gambar</button>':'';
+  if(src)p.querySelector('img').src=src;
+}
+$('ks-file').addEventListener('change',previewGambar);
+$('ks-imgurl').addEventListener('input',()=>{eImg='';previewGambar();});
+$('ks-prev').addEventListener('click',e=>{if(e.target.id==='ks-hpsimg'){eImg='';$('ks-file').value='';$('ks-imgurl').value='';previewGambar();}});
 const opsiUjian=()=>Object.entries(S.exams).map(([k,e])=>`<option value="${esc(k)}">${esc(e.judul||k)} (${esc(k)})</option>`).join('')||'<option value="">Belum ada ujian</option>';
 function rSoal(){const s=$('ks-ujian'),c=s.value;s.innerHTML=opsiUjian();if(S.exams[c])s.value=c;formSoal(false);daftarSoal();}
 function daftarSoal(){
   const kode=$('ks-ujian').value,e=S.exams[kode],k=kunci(kode);
-  $('ks-list').innerHTML=!e?'<p>Buat ujian dulu di menu Kelola Ujian.</p>':(e.soal.map((s,n)=>`<div class="sk"><b>${n+1}. ${esc(s.q)}</b>${s.o.map((o,j)=>`<div class="o ${k[n]===j?'k':''}">${'ABCDE'[j]}. ${esc(o)}</div>`).join('')}<div class="baris"><button class="btn sek kecil" data-a="edit" data-i="${n}">Edit</button><button class="btn bahaya kecil" data-a="hapus" data-i="${n}">Hapus</button></div></div>`).join('')||'<p>Belum ada soal. Tambah soal atau impor teks.</p>');
+  $('ks-list').innerHTML=!e?'<p>Buat ujian dulu di menu Kelola Ujian.</p>':(e.soal.map((s,n)=>`<div class="sk"><b>${n+1}. ${esc(s.q)}</b>${s.img?`<img class="gth" data-g="${esc(s.img)}" alt="">`:''}${s.o.map((o,j)=>`<div class="o ${k[n]===j?'k':''}">${'ABCDE'[j]}. ${esc(o)}</div>`).join('')}<div class="baris"><button class="btn sek kecil" data-a="edit" data-i="${n}">Edit</button><button class="btn bahaya kecil" data-a="hapus" data-i="${n}">Hapus</button></div></div>`).join('')||'<p>Belum ada soal. Tambah soal atau impor teks.</p>');
+  document.querySelectorAll('#ks-list img[data-g]').forEach(im=>srcAdmin(im.dataset.g).then(u=>{if(u)im.src=u;}).catch(()=>{}));
 }
 function formSoal(buka,n=-1){
   eIdx=n;$('ks-form').hidden=!buka;if(!buka)return;
   const kode=$('ks-ujian').value,s=n>=0?S.exams[kode].soal[n]:{q:'',o:[]};
   $('ks-q').value=s.q;document.querySelectorAll('.opt').forEach((x,j)=>x.value=s.o[j]||'');
-  $('ks-k').value=n>=0?kunci(kode)[n]:0;$('ks-q').focus();
+  $('ks-k').value=n>=0?kunci(kode)[n]:0;eImg=s.img||'';$('ks-file').value='';$('ks-imgurl').value=eImg.startsWith('fs:')?'':eImg;previewGambar();$('ks-q').focus();
 }
 async function tulisSoal(kode,soal,k){
   const b=writeBatch(db);b.update(doc(db,'exams',kode),{soal});b.set(doc(db,'keys',kode),{k});
@@ -106,14 +143,27 @@ $('ks-simpan').addEventListener('click',async()=>{
   const kode=$('ks-ujian').value,q=$('ks-q').value.trim(),ops=[...document.querySelectorAll('.opt')].map(x=>x.value.trim()),kn=+$('ks-k').value;
   if(!q||ops.slice(0,4).some(x=>!x)||!ops[kn])return toast('Isi soal, opsi A-D, dan pastikan opsi kunci terisi.');
   const soal=[...S.exams[kode].soal],k=[...kunci(kode)],item={q,o:ops.filter(Boolean)};
-  if(eIdx>=0){soal[eIdx]=item;k[eIdx]=kn;}else{soal.push(item);k.push(kn);}
-  try{await tulisSoal(kode,soal,k);formSoal(false);daftarSoal();toast('Soal tersimpan.');}catch(e){gagal(e);}
+  const lama=eIdx>=0?(soal[eIdx].img||''):'';
+  $('ks-simpan').disabled=true;
+  try{
+    let img=eImg;
+    const f=$('ks-file').files[0],url=$('ks-imgurl').value.trim();
+    if(f){toast('Mengunggah gambar...');const data=await kecil(f);img='fs:'+(await addDoc(collection(db,'gambar'),{data,dibuat:serverTimestamp()})).id;}
+    else if(url){if(!amanUrl(url)){$('ks-simpan').disabled=false;return toast('Link gambar tidak valid.');}img=url;}
+    if(img)item.img=img;
+    if(eIdx>=0){soal[eIdx]=item;k[eIdx]=kn;}else{soal.push(item);k.push(kn);}
+    await tulisSoal(kode,soal,k);
+    if(lama.startsWith('fs:')&&lama!==img)deleteDoc(doc(db,'gambar',lama.slice(3))).catch(()=>{});
+    formSoal(false);daftarSoal();toast('Soal tersimpan.');
+  }catch(e){gagal(e);}
+  $('ks-simpan').disabled=false;
 });
 $('ks-list').addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b)return;const n=+b.dataset.i,kode=$('ks-ujian').value;
   if(b.dataset.a==='edit')return formSoal(true,n);
   if(!confirm(`Hapus soal nomor ${n+1}?`))return;
-  try{await tulisSoal(kode,S.exams[kode].soal.filter((_,j)=>j!==n),kunci(kode).filter((_,j)=>j!==n));daftarSoal();toast('Soal dihapus.');}catch(err){gagal(err);}
+  const lama=S.exams[kode].soal[n].img||'';
+  try{await tulisSoal(kode,S.exams[kode].soal.filter((_,j)=>j!==n),kunci(kode).filter((_,j)=>j!==n));if(lama.startsWith('fs:'))deleteDoc(doc(db,'gambar',lama.slice(3))).catch(()=>{});daftarSoal();toast('Soal dihapus.');}catch(err){gagal(err);}
 });
 $('ks-impok').addEventListener('click',async()=>{
   const kode=$('ks-ujian').value;if(!kode)return toast('Pilih ujian dulu.');
@@ -166,7 +216,7 @@ $('ku-list').addEventListener('click',async e=>{
       x.judul=j;x.durasi=d;rUjian();toast('Ujian diperbarui.');
     }else{
       if(!confirm(`Hapus ujian ${k} beserta soal dan semua hasil pesertanya?`))return;
-      const refs=[doc(db,'exams',k),doc(db,'keys',k),doc(db,'daftar',k),...S.peserta.filter(p=>p.kode===k).map(p=>doc(db,'exams',k,'peserta',p.uid))];
+      const refs=[doc(db,'exams',k),doc(db,'keys',k),doc(db,'daftar',k),...x.soal.filter(s=>(s.img||'').startsWith('fs:')).map(s=>doc(db,'gambar',s.img.slice(3))),...S.peserta.filter(p=>p.kode===k).map(p=>doc(db,'exams',k,'peserta',p.uid))];
       for(let i=0;i<refs.length;i+=400){const bt=writeBatch(db);refs.slice(i,i+400).forEach(r=>bt.delete(r));await bt.commit();}
       delete S.exams[k];delete S.keys[k];S.peserta=S.peserta.filter(p=>p.kode!==k);rUjian();toast('Ujian dihapus.');
     }
@@ -217,7 +267,7 @@ function rHasil(){
   const l=S.peserta.filter(p=>p.kode===kode).map(p=>({...p,n:nilai(p),sl:!!p.selesai})).sort((a,b)=>b.n-a.n);
   const sl=l.filter(p=>p.sl),ns=sl.map(p=>p.n);
   $('hu-rekap').innerHTML=[[sl.length+'/'+l.length,'Selesai / Mulai'],[ns.length?Math.round(ns.reduce((a,b)=>a+b,0)/ns.length):0,'Rata-rata'],[ns.length?Math.max(...ns):0,'Tertinggi'],[ns.length?Math.min(...ns):0,'Terendah'],[sl.filter(p=>p.n>=kkm).length,'Lulus (KKM '+kkm+')']].map(([a,b])=>`<div class="st"><b>${a}</b><span>${b}</span></div>`).join('');
-  $('th').innerHTML='<tr><th>ID</th><th>Nama</th><th>Kelas</th><th>Nilai</th><th>Benar</th><th>Status</th><th></th></tr>'+(l.map(p=>`<tr><td>${esc(p.id||'')}</td><td>${esc(p.nama||'')}</td><td>${esc(p.kelas||'')}</td><td><b>${p.sl?p.n:'-'}</b></td><td>${p.sl?k.filter((x,i)=>(p.jawab||{})[i]===x).length+'/'+k.length:'-'}</td><td>${!p.sl?'Mengerjakan':p.n>=kkm?'Lulus':'Tidak lulus'}</td><td><button class="btn bahaya kecil" data-u="${esc(p.uid)}">Reset</button></td></tr>`).join('')||'<tr><td colspan="7">Belum ada peserta.</td></tr>');
+  $('th').innerHTML='<tr><th>ID</th><th>Nama</th><th>Kelas</th><th>Nilai</th><th>Benar</th><th>Status</th><th></th></tr>'+(l.map(p=>`<tr><td>${esc(p.id||'')}</td><td>${esc(p.nama||'')}</td><td>${esc(p.kelas||'')}</td><td><b>${p.sl?p.n:'-'}</b></td><td>${p.sl?k.filter((x,i)=>(p.jawab||{})[i]===x).length+'/'+k.length:'-'}</td><td>${!p.sl?'Mengerjakan':p.n>=kkm?'Lulus':'Tidak lulus'}${p.otomatis?' (waktu habis)':''}</td><td><button class="btn bahaya kecil" data-u="${esc(p.uid)}">Reset</button></td></tr>`).join('')||'<tr><td colspan="7">Belum ada peserta.</td></tr>');
 }
 $('hu-ujian').addEventListener('change',rHasil);
 $('th').addEventListener('click',async e=>{
