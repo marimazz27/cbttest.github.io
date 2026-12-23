@@ -12,6 +12,11 @@
 <symbol id="i-kiri" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 <symbol id="i-kanan" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.5" fill="currentColor"/><path d="M3.5 21c0-4.7 3.8-7.5 8.5-7.5s8.5 2.8 8.5 7.5z" fill="currentColor"/></symbol>
+<symbol id="i-out" viewBox="0 0 24 24"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-id" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="11" r="2" fill="currentColor"/><path d="M6 16c.5-2 5.5-2 6 0M14 10h4M14 14h4" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></symbol>
+<symbol id="i-cap" viewBox="0 0 24 24"><path d="M12 4L2 9l10 5 10-5zM6 12v4c0 1.5 3 3 6 3s6-1.5 6-3v-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor"/></symbol>
 </svg>
 
 <div id="masuk" class="layar">
@@ -35,6 +40,37 @@
     <div aria-hidden="true"><span>ONLINE CBT • Ujian Lebih Mudah, Lebih Modern</span><span>ONLINE CBT • Ujian Lebih Mudah, Lebih Modern</span><span>ONLINE CBT • Ujian Lebih Mudah, Lebih Modern</span><span>ONLINE CBT • Ujian Lebih Mudah, Lebih Modern</span></div>
   </div>
 </div>
+
+<section id="cek" class="cek" hidden>
+  <img id="maskot" alt="" hidden>
+  <header class="cek-hd">
+    <img id="logoC" alt="CBT"><span id="logoCteks" class="logo-mini" hidden>CBT</span>
+    <div class="cek-sel"><span>Selamat Datang di</span><strong>Online CBT</strong></div>
+    <button id="logout" class="cek-out"><svg><use href="#i-out"/></svg>Logout</button>
+  </header>
+  <main class="cek-main">
+    <div class="kartu cek-kartu">
+      <div class="cek-judul"><span class="av"><svg><use href="#i-user"/></svg></span>
+        <div><h2>Cek Akun</h2><p>Pastikan data akun Anda sudah benar sebelum memulai ujian.</p></div></div>
+      <div class="cek-isi">
+        <div class="cek-foto"><span class="foto"><svg><use href="#i-user"/></svg></span><i class="centang">&#10003;</i></div>
+        <dl class="cek-data">
+          <div><dt><svg><use href="#i-user"/></svg>Nama</dt><dd id="c-nama"></dd></div>
+          <div><dt><svg><use href="#i-id"/></svg>ID Peserta</dt><dd><span id="c-id"></span><button id="salin" aria-label="Salin ID"><svg><use href="#i-copy"/></svg></button></dd></div>
+          <div><dt><svg><use href="#i-book"/></svg>Mata Pelajaran</dt><dd id="c-mapel"></dd></div>
+          <div><dt><svg><use href="#i-cap"/></svg>Kelas</dt><dd id="c-kelas"></dd></div>
+          <div><dt><svg><use href="#i-clock"/></svg>Waktu</dt><dd id="c-durasi"></dd></div>
+        </dl>
+      </div>
+    </div>
+    <div class="cek-aksi">
+      <button id="keluarUjian" class="btn-keluar"><svg><use href="#i-out"/></svg>Keluar dari Ujian</button>
+      <button id="mulaiUjian" class="btn-mulai"><svg><use href="#i-play"/></svg><span id="mulaiTeks">Mulai Ujian</span></button>
+    </div>
+    <p id="pesanCek"></p>
+  </main>
+  <footer class="cek-ft"><span>&copy; <span id="thn"></span> Online CBT &bull; Sistem Ujian Berbasis Komputer</span><em>Semoga Sukses dalam Mengerjakan Ujian!</em></footer>
+</section>
 
 <main id="ujian" hidden>
   <header class="hd">
@@ -72,7 +108,6 @@
 <section id="selesai" class="kartu" hidden>Ujian selesai. Jawaban kamu sudah tersimpan.</section>
 
 <script type="module" src="index.js">
-  
 </script>
 </body>
 </html>
