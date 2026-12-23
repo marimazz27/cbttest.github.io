@@ -10,6 +10,10 @@ service cloud.firestore {
     match /pengaturan/{d} { allow read, write: if admin(); }
     match /daftar/{kode} { allow read: if true; allow write: if admin(); }
     match /kisi/{id} { allow read: if true; allow write: if admin(); }
+    match /gambar/{id} {
+      allow get: if admin() || (request.auth != null && exists(/databases/$(database)/documents/users/$(request.auth.uid)));
+      allow list, write: if admin();
+    }
     match /keys/{kode} { allow read, write: if admin(); }
     match /users/{uid} {
       allow read: if admin() || request.auth.uid == uid;
@@ -31,9 +35,13 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/exams/$(kode)).data.get('aktif', true) == true;
         allow update: if request.auth.uid == uid
           && resource.data.selesai == null
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['jawab','ragu','selesai','ping'])
-          && request.time < resource.data.mulai + duration.value(
-               get(/databases/$(database)/documents/exams/$(kode)).data.durasi * 60 + 30, 's');
+          && (
+            (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['selesai','otomatis'])
+              && request.resource.data.selesai == request.time)
+            || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['jawab','ragu','selesai','otomatis','ping'])
+              && request.time < resource.data.mulai + duration.value(
+                   get(/databases/$(database)/documents/exams/$(kode)).data.durasi * 60 + 30, 's'))
+          );
       }
     }
   }
