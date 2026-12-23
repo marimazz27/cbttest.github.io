@@ -1,4 +1,5 @@
 import {auth,db,$,esc,signInWithEmailAndPassword,signOut,doc,getDoc,getDocs,collection,setDoc,updateDoc,serverTimestamp} from "./firebase.js";
+import {toast,konfirmasi,tutupDialog} from "./notif.js";
 const ADMIN='admin@lonely.web.id';
 const emailDari=id=>{id=id.trim().toLowerCase();return id.includes('@')?id:`${id}@lonely.web.id`;};
 const pesanAuth=e=>({'auth/invalid-credential':'ID atau sandi salah.','auth/invalid-login-credentials':'ID atau sandi salah.','auth/wrong-password':'ID atau sandi salah.','auth/user-not-found':'ID atau sandi salah.','auth/too-many-requests':'Terlalu banyak percobaan, tunggu beberapa menit.','auth/network-request-failed':'Koneksi bermasalah.','auth/operation-not-allowed':'Login Email/Password belum diaktifkan di Firebase.'}[e.code]||'Gagal masuk ('+(e.code||e.message)+').');
@@ -102,8 +103,8 @@ async function keluar(){
 $('logout').addEventListener('click',keluar);
 $('keluarUjian').addEventListener('click',keluar);
 $('salin').addEventListener('click',async()=>{
-  try{ await navigator.clipboard.writeText(ctx.id); $('pesanCek').textContent='ID peserta tersalin.'; }
-  catch(e){ $('pesanCek').textContent='Gagal menyalin.'; }
+  try{ await navigator.clipboard.writeText(ctx.id); toast('ID peserta berhasil disalin.','ok'); }
+  catch(e){ toast('Gagal menyalin ID.','err'); }
 });
 
 // ---- langkah 2: Mulai Ujian -> baru catat waktu mulai & buka soal ----
@@ -162,7 +163,7 @@ function simpan(){
   $('status').textContent='Menyimpan...';
   updateDoc(ref,{jawab:{...jawab},ragu:{...ragu}})
     .then(()=>$('status').textContent='Tersimpan')
-    .catch(()=>$('status').textContent='Gagal menyimpan, cek koneksi.');
+    .catch(()=>{ $('status').textContent='Gagal menyimpan, cek koneksi.'; toast('Jawaban belum tersimpan. Periksa koneksi internet kamu.','err'); });
 }
 $('opsi').addEventListener('click',e=>{const b=e.target.closest('[data-n]'); if(!b||mengirim)return; jawab[urut[i]]=+b.dataset.n; render(); simpan();});
 $('nomor').addEventListener('click',e=>{const b=e.target.closest('[data-i]'); if(b) pindah(+b.dataset.i);});
@@ -170,17 +171,24 @@ $('prev').addEventListener('click',()=>pindah(i-1));
 $('next').addEventListener('click',()=>{ i===ujian.soal.length-1 ? tanya() : pindah(i+1); });
 $('ragu').addEventListener('click',()=>{ if(mengirim)return; const q=urut[i]; if(q in ragu) delete ragu[q]; else ragu[q]=true; render(); simpan(); });
 $('selesaiBtn').addEventListener('click',tanya);
-function tanya(){
+async function tanya(){
   if(habisFlag) return kirim(true);
   const kosong=ujian.soal.length-Object.keys(jawab).length, r=Object.keys(ragu).length;
   const info=[kosong&&`${kosong} soal belum dijawab`,r&&`${r} soal masih ragu-ragu`].filter(Boolean).join(' dan ');
-  if(confirm(`${info?info+'. ':''}Selesaikan ujian sekarang?`)) kirim();
+  const ya=await konfirmasi({
+    judul:'Anda yakin akan mengakhiri ujian?',
+    pesan:(info?info+'.':'Semua soal sudah dijawab.')+'\nJawaban tidak bisa diubah setelah dikumpulkan.',
+    centang:'Centang jika ingin menyelesaikan ujian',
+    ya:'Selesaikan Ujian', batal:'Kembali'
+  });
+  if(ya&&!mengirim) kirim(false);
 }
 // kumpulkan jawaban: manual (tombol) atau otomatis saat waktu habis, selesai atau belum
 async function kirim(otomatis){
   if(mengirim) return; mengirim=true;
   if(otomatis) habisFlag=true;
   clearInterval(tik);
+  tutupDialog();
   $('ujian').classList.add('kunci');
   $('status').textContent=otomatis?'Waktu habis. Jawaban dikumpulkan otomatis...':'Mengumpulkan jawaban...';
   for(let n=0;n<8;n++){
