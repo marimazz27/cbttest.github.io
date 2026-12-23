@@ -6,6 +6,15 @@ const pesanAuth=e=>({'auth/invalid-credential':'ID atau sandi salah.','auth/inva
 function seedDari(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;}
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 function kocok(n,rnd){const a=[...Array(n).keys()];for(let k=n-1;k>0;k--){const j=Math.floor(rnd()*(k+1));[a[k],a[j]]=[a[j],a[k]];}return a;}
+const G={}, aman=u=>/^https?:\/\//i.test(u)||/^[\w\-./%]+$/.test(u);
+async function gambarSrc(r){
+  if(!r.startsWith('fs:')){ if(!aman(r)) throw 0; return r; }
+  const id=r.slice(3);
+  if(!G[id]) G[id]=getDoc(doc(db,'gambar',id)).then(d=>d.data().data).catch(e=>{delete G[id];throw e;});
+  return G[id];
+}
+$('gSoal').addEventListener('click',()=>$('gSoal').classList.toggle('besar'));
+let mengirim=false, habisFlag=false;
 let ujian, ref, jawab={}, ragu={}, i=0, habis, tik, namaPeserta='', urut=[], opsiUrut=[];
 
 // logo imgur gagal dimuat -> pakai teks
@@ -31,6 +40,25 @@ $('mata').addEventListener('click',()=>{
     if(!ds.length) $('kode').innerHTML='<option value="" disabled selected>Belum ada ujian</option>';
   }catch(e){ $('kode').innerHTML='<option value="" disabled selected>Gagal memuat daftar</option>'; }
 })();
+
+// ---- kisi-kisi (daftar file .zip, boleh dibuka tanpa login) ----
+let kisiData=[];
+$('kisiBtn').addEventListener('click',async()=>{
+  $('masuk').hidden=true;$('kisi').hidden=false;window.scrollTo(0,0);$('kisiList').textContent='Memuat...';
+  try{
+    const s=await getDocs(collection(db,'kisi'));
+    kisiData=s.docs.map(d=>d.data()).sort((a,b)=>(b.dibuat?.toMillis?.()||0)-(a.dibuat?.toMillis?.()||0));
+    tampilKisi();
+  }catch(e){$('kisiList').textContent='Gagal memuat kisi-kisi.';}
+});
+function tampilKisi(){
+  const q=$('kisiCari').value.trim().toLowerCase();
+  const aman=u=>/^https?:\/\//i.test(u)||/^[\w\-./%]+$/.test(u);
+  const l=kisiData.filter(k=>aman(k.url||'')&&[k.judul,k.mapel].join(' ').toLowerCase().includes(q));
+  $('kisiList').innerHTML=l.map(k=>`<div class="kisi-item"><span class="kisi-ik"><svg><use href="#i-zip"/></svg></span><div class="kisi-tx"><b>${esc(k.judul||'')}</b><small>${esc(k.mapel||'Umum')}</small></div><a class="kisi-unduh" href="${esc(k.url)}" download target="_blank" rel="noopener">Unduh</a></div>`).join('')||'<p>Belum ada kisi-kisi.</p>';
+}
+$('kisiCari').addEventListener('input',tampilKisi);
+$('kisiKembali').addEventListener('click',()=>{$('kisi').hidden=true;$('masuk').hidden=false;});
 
 let ctx=null; // data peserta di layar Cek Akun
 // ---- langkah 1: login lalu tampilkan Cek Akun (timer BELUM jalan) ----
@@ -87,7 +115,7 @@ $('mulaiUjian').addEventListener('click', async () => {
     if(!p.exists()) await setDoc(ref,{id,nama,kelas,jawab:{},mulai:serverTimestamp(),selesai:null});
     else if(p.data().selesai) return tamat();
     // ping = jam server, biar jam HP yang ngaco tidak berpengaruh
-    try{ await updateDoc(ref,{ping:serverTimestamp()}); }catch(e){ if(e.code==='permission-denied') return tamat(); throw e; }
+    try{ await updateDoc(ref,{ping:serverTimestamp()}); }catch(e){ if(e.code==='permission-denied'){ try{ await updateDoc(ref,{selesai:serverTimestamp(),otomatis:true}); }catch(_){} return tamat('Waktu ujian sudah habis. Jawaban kamu sudah dikumpulkan.'); } throw e; }
     const d=(await getDoc(ref)).data();
     jawab=d.jawab; ragu=d.ragu||{};
     habis=Date.now()+ujian.durasi*60000-(d.ping.toMillis()-d.mulai.toMillis());
@@ -112,6 +140,13 @@ function render(){
   const N=ujian.soal.length, q=urut[i], s=ujian.soal[q], t=Object.keys(jawab).length;
   $('no').textContent=i+1;
   $('soal').textContent=s.q;
+  const gi=$('gSoal'), kg=q+'|'+(s.img||'');
+  if(gi.dataset.k!==kg){
+    gi.dataset.k=kg; gi.classList.remove('besar');
+    if(s.img){ gi.hidden=false; gi.removeAttribute('src'); gambarSrc(s.img).then(u=>{ if(gi.dataset.k===kg) gi.src=u; }).catch(()=>{ gi.hidden=true; }); }
+    else gi.hidden=true;
+  }
+  const nx=ujian.soal[urut[i+1]]; if(nx&&nx.img) gambarSrc(nx.img).catch(()=>{});
   $('opsi').innerHTML=opsiUrut[q].map((o,j)=>`<button class="opsi ${jawab[q]===o?'on':''}" data-n="${o}"><b>${'ABCDE'[j]}</b><span>${esc(s.o[o])}</span></button>`).join('');
   $('nomor').innerHTML=urut.map((x,n)=>`<button data-i="${n}" class="${n===i?'kini ':''}${x in ragu?'ragu':x in jawab?'isi':''}">${n+1}</button>`).join('');
   $('prog').textContent=`${t} / ${N} soal`;
@@ -123,30 +158,56 @@ function render(){
 }
 function pindah(n){i=n;render();window.scrollTo({top:0,behavior:'smooth'});}
 function simpan(){
+  if(mengirim) return;
   $('status').textContent='Menyimpan...';
   updateDoc(ref,{jawab:{...jawab},ragu:{...ragu}})
     .then(()=>$('status').textContent='Tersimpan')
     .catch(()=>$('status').textContent='Gagal menyimpan, cek koneksi.');
 }
-$('opsi').addEventListener('click',e=>{const b=e.target.closest('[data-n]'); if(!b)return; jawab[urut[i]]=+b.dataset.n; render(); simpan();});
+$('opsi').addEventListener('click',e=>{const b=e.target.closest('[data-n]'); if(!b||mengirim)return; jawab[urut[i]]=+b.dataset.n; render(); simpan();});
 $('nomor').addEventListener('click',e=>{const b=e.target.closest('[data-i]'); if(b) pindah(+b.dataset.i);});
 $('prev').addEventListener('click',()=>pindah(i-1));
 $('next').addEventListener('click',()=>{ i===ujian.soal.length-1 ? tanya() : pindah(i+1); });
-$('ragu').addEventListener('click',()=>{ const q=urut[i]; if(q in ragu) delete ragu[q]; else ragu[q]=true; render(); simpan(); });
+$('ragu').addEventListener('click',()=>{ if(mengirim)return; const q=urut[i]; if(q in ragu) delete ragu[q]; else ragu[q]=true; render(); simpan(); });
 $('selesaiBtn').addEventListener('click',tanya);
 function tanya(){
+  if(habisFlag) return kirim(true);
   const kosong=ujian.soal.length-Object.keys(jawab).length, r=Object.keys(ragu).length;
   const info=[kosong&&`${kosong} soal belum dijawab`,r&&`${r} soal masih ragu-ragu`].filter(Boolean).join(' dan ');
   if(confirm(`${info?info+'. ':''}Selesaikan ujian sekarang?`)) kirim();
 }
-async function kirim(){
-  try{ await updateDoc(ref,{jawab,ragu,selesai:serverTimestamp()}); tamat(); }
-  catch(e){ $('status').textContent='Gagal mengumpulkan. Coba lagi.'; }
+// kumpulkan jawaban: manual (tombol) atau otomatis saat waktu habis, selesai atau belum
+async function kirim(otomatis){
+  if(mengirim) return; mengirim=true;
+  if(otomatis) habisFlag=true;
+  clearInterval(tik);
+  $('ujian').classList.add('kunci');
+  $('status').textContent=otomatis?'Waktu habis. Jawaban dikumpulkan otomatis...':'Mengumpulkan jawaban...';
+  for(let n=0;n<8;n++){
+    try{
+      try{ await updateDoc(ref,{jawab,ragu,selesai:serverTimestamp(),...(otomatis?{otomatis:true}:{})}); }
+      catch(e){
+        // telat sedikit (HP mati layar dll): rules hanya mengizinkan menutup ujian, jawaban sudah tersimpan tiap klik
+        if(e.code!=='permission-denied'||Date.now()<habis-1000) throw e;
+        await updateDoc(ref,{selesai:serverTimestamp(),otomatis:true});
+      }
+      return tamat(otomatis?'Waktu habis. Jawaban kamu sudah dikumpulkan otomatis.':undefined);
+    }catch(e){
+      console.error(e);
+      $('status').textContent=`Gagal mengumpulkan (${e.code||e.message}). Mencoba lagi...`;
+      await new Promise(r=>setTimeout(r,3000));
+    }
+  }
+  mengirim=false;
+  if(!habisFlag) $('ujian').classList.remove('kunci');
+  $('status').textContent='Belum berhasil terkirim. Periksa koneksi, lalu tekan Selesai Ujian untuk mencoba lagi.';
 }
 function waktu(){
   const t=Math.max(0,Math.round((habis-Date.now())/1000)), p=x=>String(x).padStart(2,'0');
   $('timer').textContent=`${p(Math.floor(t/3600))}:${p(Math.floor(t%3600/60))}:${p(t%60)}`;
   $('timer').classList.toggle('kritis',t<300);
-  if(!t){clearInterval(tik); kirim();}
+  if(!t&&!mengirim) kirim(true);
 }
-function tamat(){clearInterval(tik); $('masuk').hidden=$('cek').hidden=$('ujian').hidden=true; $('selesai').hidden=false;}
+// saat tab/HP aktif lagi, cek waktu langsung (timer ditahan browser saat layar mati)
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&habis&&!mengirim) waktu(); });
+function tamat(m){clearInterval(tik); $('masuk').hidden=$('cek').hidden=$('kisi').hidden=$('ujian').hidden=true; if(m)$('selesai').textContent=m; $('selesai').hidden=false;}
