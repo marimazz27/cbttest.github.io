@@ -168,3 +168,15 @@ body.cbt::before{content:"";position:fixed;inset:0;pointer-events:none;
 
 .kunci #opsi,.kunci #nomor,.kunci #prev,.kunci #ragu,.kunci #next{pointer-events:none;opacity:.6}
 .kunci #status{position:fixed;left:12px;right:12px;bottom:14px;z-index:20;padding:12px;border-radius:12px;background:#0a2fd1;border:1px solid #6aa4ff;color:#fff;font-weight:700}
+
+/* ===== konfirmasi selesai ujian ===== */
+.modal{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:16px;background:rgba(0,5,40,.78)}
+.modal-isi{width:min(420px,100%);padding:20px;border-radius:18px;border:2px solid var(--line);background:linear-gradient(180deg,#14307f,#0a1b6b);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.modal-isi h3{margin:0 0 6px;font-size:1.2rem}
+.modal-isi p{margin:0;color:#d3e2ff}
+.cekbox{display:flex;align-items:center;gap:12px;margin:16px 0;padding:12px;border-radius:12px;background:rgba(8,20,90,.6);border:1px solid rgba(160,190,255,.4);cursor:pointer;font-weight:700}
+.cekbox input{flex:none;width:24px;height:24px;accent-color:#2f7bff}
+.modal-aksi{display:flex;gap:10px}
+.modal-aksi button{flex:1;padding:13px;border-radius:14px;border:2px solid rgba(160,190,255,.6);background:rgba(255,255,255,.08);color:#fff;font:800 .95rem 'Plus Jakarta Sans',sans-serif;cursor:pointer}
+#okSelesai{background:linear-gradient(180deg,var(--b1),var(--b2));border-color:#6aa4ff}
+#okSelesai:disabled{opacity:.4;cursor:not-allowed}
