@@ -15,6 +15,7 @@
 <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
 <symbol id="i-user" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4.5"/><path d="M3.5 21c0-4.7 3.8-7.5 8.5-7.5s8.5 2.8 8.5 7.5z"/></symbol>
 <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10.5" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 018 0v2.5" fill="none" stroke="currentColor" stroke-width="2.4"/></symbol>
+<symbol id="i-zip" viewBox="0 0 24 24"><path d="M3 7l2-3h14l2 3v13H3zM3 7h18M10 11h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
 </svg>
 
 <div id="login" class="layar">
@@ -37,6 +38,7 @@
       <button data-v="ujian"><svg><use href="#i-cal"/></svg>Kelola Ujian</button>
       <button data-v="peserta"><svg><use href="#i-users"/></svg>Peserta</button>
       <button data-v="hasil"><svg><use href="#i-bars"/></svg>Hasil Ujian</button>
+      <button data-v="kisi"><svg><use href="#i-zip"/></svg>Kisi-kisi</button>
       <button data-v="set"><svg><use href="#i-gear"/></svg>Pengaturan</button>
       <button id="keluar"><svg><use href="#i-out"/></svg>Logout</button>
     </nav>
@@ -107,6 +109,18 @@
         <div class="kt"><div class="tbl"><table id="th"></table></div></div>
       </section>
 
+      <section id="v-kisi" class="view">
+        <h1 class="jd">Kisi-kisi</h1><p class="sj">File kisi-kisi (.zip) yang bisa diunduh peserta</p>
+        <div class="kt">
+          <input id="kk-judul" placeholder="Judul, mis. Kisi-kisi Matematika Kelas X">
+          <input id="kk-mapel" placeholder="Mata pelajaran (opsional)">
+          <input id="kk-url" placeholder="Link file .zip, mis. kisi/matematika.zip">
+          <button id="kk-tambah" class="btn">Tambah kisi-kisi</button>
+          <p class="pre">Upload file .zip ke folder kisi di GitHub, lalu isi link dengan kisi/namafile.zip (tanpa spasi). Link https:// dari layanan lain juga boleh.</p>
+        </div>
+        <div id="kk-list"></div>
+      </section>
+
       <section id="v-set" class="view">
         <h1 class="jd">Pengaturan</h1><p class="sj">Konfigurasi sistem</p>
         <div class="kt">
@@ -122,7 +136,6 @@
 <div id="toast" hidden></div>
 
 <script type="module" src="admin.js">
-  
 </script>
 </body>
 </html>
