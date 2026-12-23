@@ -1,1 +1,41 @@
+/* ===== toast ===== */
+#notifToast{position:fixed;left:0;right:0;bottom:18px;z-index:100;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 12px;pointer-events:none}
+.nt{display:flex;align-items:center;gap:12px;max-width:min(440px,100%);padding:11px 18px 11px 11px;border-radius:16px;color:#fff;pointer-events:auto;
+  font:700 .92rem/1.35 'Plus Jakarta Sans',sans-serif;background:linear-gradient(135deg,rgba(18,40,130,.97),rgba(10,24,90,.97));
+  border:1.5px solid rgba(130,170,255,.6);box-shadow:0 10px 30px rgba(0,10,80,.55),0 0 0 3px rgba(60,110,255,.12);animation:nt-masuk .28s cubic-bezier(.2,.9,.3,1.2)}
+.nt.pergi{animation:nt-keluar .35s forwards}
+.nt-ik{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:50%}
+.nt-ik svg{width:20px;height:20px}
+.nt.ok .nt-ik{background:#19c37d}.nt.err .nt-ik{background:#e5484d}.nt.info .nt-ik{background:#2f7bff}
+.nt.ok{border-color:rgba(60,220,150,.75)}.nt.err{border-color:rgba(255,120,130,.85)}
+@keyframes nt-masuk{from{opacity:0;transform:translateY(16px) scale(.96)}}
+@keyframes nt-keluar{to{opacity:0;transform:translateY(10px)}}
+/* ===== dialog ===== */
+.nd{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:16px;background:rgba(0,4,36,.72);
+  -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);animation:nd-fade .18s}
+.nd.pergi{opacity:0;transition:opacity .18s}
+.nd-kotak{width:min(400px,100%);padding:44px 20px 18px;text-align:center;border-radius:24px;color:#fff;font-family:'Plus Jakarta Sans',sans-serif;
+  background:linear-gradient(180deg,rgba(26,58,170,.98),rgba(9,22,88,.98));border:2px solid rgba(140,180,255,.6);
+  box-shadow:0 0 0 5px rgba(70,120,255,.15),0 24px 70px rgba(0,5,60,.7);animation:nd-naik .26s cubic-bezier(.2,.9,.3,1.15)}
+.nd-ik{display:grid;place-items:center;width:64px;height:64px;margin:-76px auto 14px;border-radius:50%;border:4px solid #0b1d6e;box-shadow:0 8px 20px rgba(0,0,60,.5)}
+.nd-ik svg{width:30px;height:30px}
+.nd-ik.tanya{background:linear-gradient(180deg,#3d8bff,#1f4fe0)}
+.nd-ik.bahaya{background:linear-gradient(180deg,#ff6a74,#d6303f)}
+.nd-kotak h3{margin:0 0 6px;font-size:1.2rem}
+.nd-kotak p{margin:0;color:#cfe0ff;white-space:pre-wrap}
+.nd-cek{display:flex;align-items:center;gap:12px;margin:16px 0 0;padding:12px;text-align:left;border-radius:14px;background:rgba(5,15,80,.65);
+  border:1.5px solid rgba(150,185,255,.45);font-weight:700;cursor:pointer}
+.nd-cek input{flex:none;width:24px;height:24px;accent-color:#2f7bff}
+.nd-aksi{display:flex;gap:10px;margin-top:20px}
+.nd-aksi button{flex:1;padding:13px;border-radius:14px;border:2px solid rgba(160,190,255,.55);background:rgba(255,255,255,.08);color:#fff;
+  font:800 .95rem 'Plus Jakarta Sans',sans-serif;cursor:pointer}
+.nd-aksi .nd-ya{background:linear-gradient(180deg,#2f7bff,#0a2fd1);border-color:#7db0ff;box-shadow:0 0 18px rgba(50,110,255,.5)}
+.nd-aksi .nd-ya.bahaya{background:linear-gradient(180deg,#e5484d,#b02335);border-color:#ff9aa5;box-shadow:0 0 18px rgba(230,70,90,.45)}
+.nd-aksi button:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
+.nd-form{margin-top:14px;text-align:left}
+.nd-form label{display:block;margin:10px 0 4px;font-size:.82rem;color:#b9d0ff}
+.nd-form input{display:block;width:100%;margin-top:4px;padding:12px;border-radius:12px;border:1.5px solid rgba(160,190,255,.5);background:rgba(5,15,80,.7);color:#fff;font:inherit}
+@keyframes nd-fade{from{opacity:0}}
+@keyframes nd-naik{from{opacity:0;transform:translateY(24px) scale(.94)}}
+@media(prefers-reduced-motion:reduce){.nd,.nd-kotak,.nt{animation:none}}
 
