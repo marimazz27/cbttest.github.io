@@ -1,11 +1,11 @@
-import {auth,db,cfg,$,esc,initializeApp,getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,onAuthStateChanged,doc,getDoc,setDoc,updateDoc,deleteDoc,getDocs,collection,collectionGroup,writeBatch} from "./firebase.js";
+import {auth,db,cfg,$,esc,initializeApp,getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,onAuthStateChanged,doc,getDoc,setDoc,updateDoc,deleteDoc,getDocs,collection,collectionGroup,writeBatch,addDoc,serverTimestamp} from "./firebase.js";
 const ADMIN=['admin@lonely.web.id','admins@lonely.web.id'];
 const emailDari=id=>{id=id.trim().toLowerCase();return id.includes('@')?id:`${id}@lonely.web.id`;};
 
 const LOGO='https://i.imgur.com/ztH8gA6.png'; // ganti dengan link imgur logo
 document.querySelectorAll('img[alt="CBT"]').forEach(im=>{im.src=LOGO;im.addEventListener('error',()=>im.style.visibility='hidden');});
 
-const S={exams:{},keys:{},users:[],peserta:[],set:{sekolah:'Online CBT',kkm:70,umum:''}};
+const S={exams:{},keys:{},users:[],peserta:[],kisi:[],set:{sekolah:'Online CBT',kkm:70,umum:''}};
 const aktif=e=>e.aktif!==false;
 const judul=k=>(S.exams[k]||{}).judul||k;
 const kunci=k=>(S.keys[k]||{}).k||[];
@@ -28,17 +28,18 @@ onAuthStateChanged(auth,async u=>{
 });
 async function muat(){
   try{
-    const [e,k,u,p,s]=await Promise.all([getDocs(collection(db,'exams')),getDocs(collection(db,'keys')),getDocs(collection(db,'users')),getDocs(collectionGroup(db,'peserta')),getDoc(doc(db,'pengaturan','umum'))]);
+    const [e,k,u,p,s,kk]=await Promise.all([getDocs(collection(db,'exams')),getDocs(collection(db,'keys')),getDocs(collection(db,'users')),getDocs(collectionGroup(db,'peserta')),getDoc(doc(db,'pengaturan','umum')),getDocs(collection(db,'kisi'))]);
     S.exams={};e.forEach(d=>S.exams[d.id]=d.data());
     S.keys={};k.forEach(d=>S.keys[d.id]=d.data());
     S.users=u.docs.map(d=>({uid:d.id,...d.data()}));
     S.peserta=p.docs.map(d=>({...d.data(),uid:d.id,kode:d.ref.parent.parent.id}));
     if(s.exists())Object.assign(S.set,s.data());
+    S.kisi=kk.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>(b.dibuat?.toMillis?.()||0)-(a.dibuat?.toMillis?.()||0));
   }catch(err){console.error(err);gagal(err);}
 }
 
 /* ---------- navigasi ---------- */
-const R={dashboard:rDash,soal:rSoal,ujian:rUjian,peserta:rPeserta,hasil:rHasil,set:rSet};
+const R={kisi:rKisi,dashboard:rDash,soal:rSoal,ujian:rUjian,peserta:rPeserta,hasil:rHasil,set:rSet};
 function tampil(v){
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
   document.querySelectorAll('#menu [data-v]').forEach(x=>x.classList.toggle('on',x.dataset.v===v));
@@ -131,7 +132,7 @@ $('ks-impok').addEventListener('click',async()=>{
 function rUjian(){
   $('ku-list').innerHTML=Object.entries(S.exams).map(([k,e])=>{
     const n=S.peserta.filter(p=>p.kode===k&&p.selesai).length;
-    return `<div class="kt"><b>${esc(e.judul||k)}</b> <small>Kode ${esc(k)} • ${e.durasi} menit • ${e.soal.length} soal • ${n} selesai</small><div class="baris"><label class="sw"><input type="checkbox" data-a="aktif" data-k="${esc(k)}" ${aktif(e)?'checked':''}><i></i></label><span>${aktif(e)?'Aktif':'Nonaktif'}</span><button class="btn sek kecil" data-a="edit" data-k="${esc(k)}">Edit</button><button class="btn bahaya kecil" data-a="hapus" data-k="${esc(k)}">Hapus</button></div></div>`;
+    return `<div class="kt"><b>${esc(e.judul||k)}</b> <small>Kode ${esc(k)} • ${e.durasi} menit • ${e.soal.length} soal • ${n} selesai</small><div class="baris"><label class="sw"><input type="checkbox" data-a="aktif" data-k="${esc(k)}" ${aktif(e)?'checked':''}><i></i></label><span>${aktif(e)?'Aktif':'Nonaktif'}</span><label class="sw"><input type="checkbox" data-a="acak" data-k="${esc(k)}" ${e.acak!==false?'checked':''}><i></i></label><span>Acak</span><button class="btn sek kecil" data-a="edit" data-k="${esc(k)}">Edit</button><button class="btn bahaya kecil" data-a="hapus" data-k="${esc(k)}">Hapus</button></div></div>`;
   }).join('')||'<p>Belum ada ujian.</p>';
 }
 $('ku-buat').addEventListener('click',async()=>{
@@ -146,6 +147,8 @@ $('ku-buat').addEventListener('click',async()=>{
   }catch(e){gagal(e);}
 });
 $('ku-list').addEventListener('change',async e=>{
+  const ac=e.target.closest('[data-a="acak"]');
+  if(ac){try{await updateDoc(doc(db,'exams',ac.dataset.k),{acak:ac.checked});S.exams[ac.dataset.k].acak=ac.checked;toast(ac.checked?'Soal diacak per peserta.':'Soal tidak diacak.');}catch(err){ac.checked=!ac.checked;gagal(err);}return;}
   const c=e.target.closest('[data-a="aktif"]');if(!c)return;const k=c.dataset.k;
   if(c.checked&&!S.exams[k].soal.length){c.checked=false;return toast('Tambahkan soal dulu sebelum mengaktifkan ujian.');}
   try{
@@ -233,4 +236,22 @@ function rSet(){$('p-sekolah').value=S.set.sekolah||'';$('p-kkm').value=S.set.kk
 $('p-simpan').addEventListener('click',async()=>{
   const v={sekolah:$('p-sekolah').value.trim()||'Online CBT',kkm:Math.min(100,Math.max(0,+$('p-kkm').value||70)),umum:$('p-umum').value.trim()};
   try{await setDoc(doc(db,'pengaturan','umum'),v);Object.assign(S.set,v);toast('Pengaturan tersimpan.');}catch(e){gagal(e);}
+});
+
+/* ---------- kisi-kisi ---------- */
+function rKisi(){
+  $('kk-list').innerHTML=S.kisi.map(k=>`<div class="kt"><b>${esc(k.judul)}</b> <small>${esc(k.mapel||'Umum')}</small><div class="pre">${esc(k.url)}</div><div class="baris"><button class="btn bahaya kecil" data-id="${esc(k.id)}">Hapus</button></div></div>`).join('')||'<p>Belum ada kisi-kisi.</p>';
+}
+$('kk-tambah').addEventListener('click',async()=>{
+  const judul=$('kk-judul').value.trim(),mapel=$('kk-mapel').value.trim(),url=$('kk-url').value.trim();
+  if(!judul||!url)return toast('Isi judul dan link file.');
+  if(!/^https?:\/\//i.test(url)&&!/^[\w\-./%]+$/.test(url))return toast('Link tidak valid. Pakai https://... atau nama file tanpa spasi, mis. kisi/matematika.zip');
+  try{
+    const r=await addDoc(collection(db,'kisi'),{judul,mapel,url,dibuat:serverTimestamp()});
+    S.kisi.unshift({id:r.id,judul,mapel,url});['kk-judul','kk-mapel','kk-url'].forEach(x=>$(x).value='');rKisi();toast('Kisi-kisi ditambahkan.');
+  }catch(e){gagal(e);}
+});
+$('kk-list').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-id]');if(!b||!confirm('Hapus kisi-kisi ini dari daftar? (file di GitHub tidak ikut terhapus)'))return;
+  try{await deleteDoc(doc(db,'kisi',b.dataset.id));S.kisi=S.kisi.filter(k=>k.id!==b.dataset.id);rKisi();toast('Dihapus.');}catch(err){gagal(err);}
 });
