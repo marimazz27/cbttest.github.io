@@ -1,4 +1,5 @@
 import {auth,db,cfg,$,esc,initializeApp,getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,onAuthStateChanged,doc,getDoc,setDoc,updateDoc,deleteDoc,getDocs,collection,collectionGroup,writeBatch,addDoc,serverTimestamp} from "./firebase.js";
+import {toast,konfirmasi,formDialog} from "./notif.js";
 const ADMIN=['admin@lonely.web.id','admins@lonely.web.id'];
 const emailDari=id=>{id=id.trim().toLowerCase();return id.includes('@')?id:`${id}@lonely.web.id`;};
 
@@ -12,7 +13,6 @@ const kunci=k=>(S.keys[k]||{}).k||[];
 const tgl=t=>t?t.toDate().toLocaleString('id-ID',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'-';
 const nilai=p=>{const k=kunci(p.kode);return k.length?Math.round(k.filter((x,n)=>(p.jawab||{})[n]===x).length/k.length*100):0;};
 const gagal=e=>toast('Gagal: '+(e.code||e.message));
-function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3500);}
 
 
 const pesanAuth=e=>({'auth/invalid-credential':'ID atau sandi salah.','auth/invalid-login-credentials':'ID atau sandi salah.','auth/wrong-password':'ID atau sandi salah.','auth/user-not-found':'ID atau sandi salah.','auth/too-many-requests':'Terlalu banyak percobaan, tunggu beberapa menit.','auth/network-request-failed':'Koneksi bermasalah.','auth/operation-not-allowed':'Login Email/Password belum diaktifkan di Firebase.'}[e.code]||'Gagal masuk ('+(e.code||e.message)+').');
@@ -26,24 +26,42 @@ onAuthStateChanged(auth,async u=>{
   $('login').hidden=true;$('app').hidden=false;
   await muat();tampil('dashboard');
 });
+function banner(t){
+  let b=$('galat');
+  if(!b){b=document.createElement('div');b.id='galat';b.style.cssText='margin:10px 0;padding:12px;border-radius:12px;background:#7a1630;border:1px solid #ff8aa5;font-weight:700';document.querySelector('main').prepend(b);}
+  b.textContent=t;b.hidden=!t;
+}
+// satu koleksi gagal dibaca TIDAK boleh membuat semua data tampak kosong
 async function muat(){
-  try{
-    const [e,k,u,p,s,kk]=await Promise.all([getDocs(collection(db,'exams')),getDocs(collection(db,'keys')),getDocs(collection(db,'users')),getDocs(collectionGroup(db,'peserta')),getDoc(doc(db,'pengaturan','umum')),getDocs(collection(db,'kisi'))]);
-    S.exams={};e.forEach(d=>S.exams[d.id]=d.data());
-    S.keys={};k.forEach(d=>S.keys[d.id]=d.data());
-    S.users=u.docs.map(d=>({uid:d.id,...d.data()}));
-    S.peserta=p.docs.map(d=>({...d.data(),uid:d.id,kode:d.ref.parent.parent.id}));
-    if(s.exists())Object.assign(S.set,s.data());
-    S.kisi=kk.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>(b.dibuat?.toMillis?.()||0)-(a.dibuat?.toMillis?.()||0));
-  }catch(err){console.error(err);gagal(err);}
+  const nama=['ujian','kunci jawaban','peserta','hasil peserta','pengaturan','kisi-kisi'];
+  const h=await Promise.allSettled([getDocs(collection(db,'exams')),getDocs(collection(db,'keys')),getDocs(collection(db,'users')),getDocs(collectionGroup(db,'peserta')),getDoc(doc(db,'pengaturan','umum')),getDocs(collection(db,'kisi'))]);
+  const [e,k,u,p,s,kk]=h.map(x=>x.status==='fulfilled'?x.value:null);
+  S.exams={};if(e)e.forEach(d=>S.exams[d.id]=d.data());
+  S.keys={};if(k)k.forEach(d=>S.keys[d.id]=d.data());
+  S.users=u?u.docs.map(d=>({uid:d.id,...d.data()})):[];
+  S.peserta=p?p.docs.map(d=>({...d.data(),uid:d.id,kode:d.ref.parent.parent.id})):[];
+  if(s&&s.exists())Object.assign(S.set,s.data());
+  S.kisi=kk?kk.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>(b.dibuat?.toMillis?.()||0)-(a.dibuat?.toMillis?.()||0)):[];
+  S.siap=!!(e&&k&&u&&p); // penulisan soal/ujian hanya boleh kalau data inti termuat lengkap
+  const gg=h.map((x,i)=>x.status==='rejected'?nama[i]+' ('+(x.reason.code||x.reason.message)+')':'').filter(Boolean);
+  banner(gg.length?'Sebagian data gagal dimuat: '+gg.join(', ')+'. Data di database TIDAK hilang. Biasanya karena rules Firestore belum versi terbaru: tempel firestore.rules terbaru, Publish, lalu muat ulang halaman.':'');
 }
 
 /* ---------- navigasi ---------- */
 const R={kisi:rKisi,dashboard:rDash,soal:rSoal,ujian:rUjian,peserta:rPeserta,hasil:rHasil,set:rSet};
+async function muatPeserta(){
+  try{
+    const p=await getDocs(collectionGroup(db,'peserta'));
+    S.peserta=p.docs.map(x=>({...x.data(),uid:x.id,kode:x.ref.parent.parent.id}));
+  }catch(e){gagal(e);}
+}
 function tampil(v){
+  S.view=v;
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
   document.querySelectorAll('#menu [data-v]').forEach(x=>x.classList.toggle('on',x.dataset.v===v));
   $('side').classList.remove('buka');R[v]();window.scrollTo(0,0);
+  // data dimuat sekali saat login; hasil peserta baru harus ditarik ulang tiap menu dibuka
+  if(['dashboard','hasil','ujian'].includes(v)) muatPeserta().then(()=>{if(S.view===v)R[v]();});
 }
 $('menu').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)tampil(b.dataset.v);});
 $('keluar').addEventListener('click',()=>signOut(auth));
@@ -132,6 +150,7 @@ function formSoal(buka,n=-1){
   $('ks-k').value=n>=0?kunci(kode)[n]:0;eImg=s.img||'';$('ks-file').value='';$('ks-imgurl').value=eImg.startsWith('fs:')?'':eImg;previewGambar();$('ks-q').focus();
 }
 async function tulisSoal(kode,soal,k){
+  if(!S.siap)throw new Error('Data belum lengkap dimuat. Muat ulang halaman dulu.');
   const b=writeBatch(db);b.update(doc(db,'exams',kode),{soal});b.set(doc(db,'keys',kode),{k});
   await b.commit();S.exams[kode].soal=soal;S.keys[kode]={k};
 }
@@ -161,7 +180,7 @@ $('ks-simpan').addEventListener('click',async()=>{
 $('ks-list').addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b)return;const n=+b.dataset.i,kode=$('ks-ujian').value;
   if(b.dataset.a==='edit')return formSoal(true,n);
-  if(!confirm(`Hapus soal nomor ${n+1}?`))return;
+  if(!await konfirmasi({judul:'Hapus soal?',pesan:`Soal nomor ${n+1} akan dihapus permanen.`,ya:'Hapus',jenis:'bahaya'}))return;
   const lama=S.exams[kode].soal[n].img||'';
   try{await tulisSoal(kode,S.exams[kode].soal.filter((_,j)=>j!==n),kunci(kode).filter((_,j)=>j!==n));if(lama.startsWith('fs:'))deleteDoc(doc(db,'gambar',lama.slice(3))).catch(()=>{});daftarSoal();toast('Soal dihapus.');}catch(err){gagal(err);}
 });
@@ -188,7 +207,8 @@ function rUjian(){
 $('ku-buat').addEventListener('click',async()=>{
   const k=$('ku-kode').value.trim().toUpperCase(),j=$('ku-judul').value.trim(),d=+$('ku-durasi').value;
   if(!/^[A-Z0-9]+$/.test(k)||!j||!(d>0))return toast('Isi kode (huruf/angka), nama mata pelajaran, dan durasi.');
-  if(S.exams[k])return toast('Kode sudah dipakai.');
+  if(!S.siap)return toast('Data belum lengkap dimuat, muat ulang halaman dulu.');
+  try{ if(S.exams[k]||(await getDoc(doc(db,'exams',k))).exists())return toast('Kode sudah dipakai.'); }catch(e){return gagal(e);}
   try{
     const b=writeBatch(db);
     b.set(doc(db,'exams',k),{judul:j,durasi:d,aktif:false,soal:[]});b.set(doc(db,'keys',k),{k:[]});b.set(doc(db,'daftar',k),{judul:j,aktif:false});
@@ -210,12 +230,14 @@ $('ku-list').addEventListener('click',async e=>{
   const b=e.target.closest('button[data-a]');if(!b)return;const k=b.dataset.k,x=S.exams[k];
   try{
     if(b.dataset.a==='edit'){
-      const j=prompt('Nama mata pelajaran:',x.judul);if(!j)return;
-      const d=+prompt('Durasi (menit):',x.durasi);if(!(d>0))return;
+      const f=await formDialog({judul:'Edit ujian',field:[{nama:'j',label:'Nama mata pelajaran',nilai:x.judul},{nama:'d',label:'Durasi (menit)',nilai:x.durasi,tipe:'number'}]});
+      if(!f)return;
+      const j=f.j.trim(),d=+f.d;
+      if(!j||!(d>0))return toast('Isi nama dan durasi dengan benar.');
       const bt=writeBatch(db);bt.update(doc(db,'exams',k),{judul:j,durasi:d});bt.set(doc(db,'daftar',k),{judul:j},{merge:true});await bt.commit();
       x.judul=j;x.durasi=d;rUjian();toast('Ujian diperbarui.');
     }else{
-      if(!confirm(`Hapus ujian ${k} beserta soal dan semua hasil pesertanya?`))return;
+      if(!await konfirmasi({judul:'Hapus ujian?',pesan:`Ujian ${k} beserta soal dan semua hasil pesertanya akan dihapus permanen.`,ya:'Hapus',jenis:'bahaya'}))return;
       const refs=[doc(db,'exams',k),doc(db,'keys',k),doc(db,'daftar',k),...x.soal.filter(s=>(s.img||'').startsWith('fs:')).map(s=>doc(db,'gambar',s.img.slice(3))),...S.peserta.filter(p=>p.kode===k).map(p=>doc(db,'exams',k,'peserta',p.uid))];
       for(let i=0;i<refs.length;i+=400){const bt=writeBatch(db);refs.slice(i,i+400).forEach(r=>bt.delete(r));await bt.commit();}
       delete S.exams[k];delete S.keys[k];S.peserta=S.peserta.filter(p=>p.kode!==k);rUjian();toast('Ujian dihapus.');
@@ -235,11 +257,13 @@ $('tp').addEventListener('click',async e=>{
   const b=e.target.closest('button[data-a]');if(!b)return;const u=S.users.find(x=>x.uid===b.dataset.u);
   try{
     if(b.dataset.a==='edit'){
-      const nama=prompt('Nama:',u.nama);if(!nama)return;
-      const kelas=prompt('Kelas:',u.kelas);if(!kelas)return;
+      const f=await formDialog({judul:'Edit peserta',field:[{nama:'nama',label:'Nama',nilai:u.nama},{nama:'kelas',label:'Kelas',nilai:u.kelas}]});
+      if(!f)return;
+      const nama=f.nama.trim(),kelas=f.kelas.trim();
+      if(!nama||!kelas)return toast('Nama dan kelas tidak boleh kosong.');
       await updateDoc(doc(db,'users',u.uid),{nama,kelas});u.nama=nama;u.kelas=kelas;
     }else{
-      if(!confirm(`Hapus peserta ${u.nama}? Akun ini tidak bisa lagi mengikuti ujian.`))return;
+      if(!await konfirmasi({judul:'Hapus peserta?',pesan:`${u.nama} tidak akan bisa lagi mengikuti ujian.`,ya:'Hapus',jenis:'bahaya'}))return;
       await deleteDoc(doc(db,'users',u.uid));S.users=S.users.filter(x=>x!==u);
     }
     rPeserta();toast('Tersimpan.');
@@ -270,9 +294,10 @@ function rHasil(){
   $('th').innerHTML='<tr><th>ID</th><th>Nama</th><th>Kelas</th><th>Nilai</th><th>Benar</th><th>Status</th><th></th></tr>'+(l.map(p=>`<tr><td>${esc(p.id||'')}</td><td>${esc(p.nama||'')}</td><td>${esc(p.kelas||'')}</td><td><b>${p.sl?p.n:'-'}</b></td><td>${p.sl?k.filter((x,i)=>(p.jawab||{})[i]===x).length+'/'+k.length:'-'}</td><td>${!p.sl?'Mengerjakan':p.n>=kkm?'Lulus':'Tidak lulus'}${p.otomatis?' (waktu habis)':''}</td><td><button class="btn bahaya kecil" data-u="${esc(p.uid)}">Reset</button></td></tr>`).join('')||'<tr><td colspan="7">Belum ada peserta.</td></tr>');
 }
 $('hu-ujian').addEventListener('change',rHasil);
+$('segar').addEventListener('click',async()=>{toast('Memuat hasil terbaru...');await muatPeserta();rHasil();toast('Data diperbarui.');});
 $('th').addEventListener('click',async e=>{
   const b=e.target.closest('button[data-u]');if(!b)return;const kode=$('hu-ujian').value;
-  if(!confirm('Reset hasil peserta ini? Dia bisa mengerjakan ujian dari awal.'))return;
+  if(!await konfirmasi({judul:'Reset hasil peserta?',pesan:'Jawaban dan nilainya dihapus, peserta bisa mengerjakan dari awal.',ya:'Reset',jenis:'bahaya'}))return;
   try{await deleteDoc(doc(db,'exams',kode,'peserta',b.dataset.u));S.peserta=S.peserta.filter(p=>!(p.kode===kode&&p.uid===b.dataset.u));rHasil();toast('Hasil direset.');}catch(err){gagal(err);}
 });
 $('csv').addEventListener('click',()=>{
@@ -302,6 +327,7 @@ $('kk-tambah').addEventListener('click',async()=>{
   }catch(e){gagal(e);}
 });
 $('kk-list').addEventListener('click',async e=>{
-  const b=e.target.closest('button[data-id]');if(!b||!confirm('Hapus kisi-kisi ini dari daftar? (file di GitHub tidak ikut terhapus)'))return;
+  const b=e.target.closest('button[data-id]');if(!b)return;
+  if(!await konfirmasi({judul:'Hapus kisi-kisi?',pesan:'Dihapus dari daftar saja, file di GitHub tidak ikut terhapus.',ya:'Hapus',jenis:'bahaya'}))return;
   try{await deleteDoc(doc(db,'kisi',b.dataset.id));S.kisi=S.kisi.filter(k=>k.id!==b.dataset.id);rKisi();toast('Dihapus.');}catch(err){gagal(err);}
 });
