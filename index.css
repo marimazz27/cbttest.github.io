@@ -180,3 +180,5 @@ body.cbt::before{content:"";position:fixed;inset:0;pointer-events:none;
 .modal-aksi button{flex:1;padding:13px;border-radius:14px;border:2px solid rgba(160,190,255,.6);background:rgba(255,255,255,.08);color:#fff;font:800 .95rem 'Plus Jakarta Sans',sans-serif;cursor:pointer}
 #okSelesai{background:linear-gradient(180deg,var(--b1),var(--b2));border-color:#6aa4ff}
 #okSelesai:disabled{opacity:.4;cursor:not-allowed}
+
+.btn-selesai.redup{opacity:.65}
