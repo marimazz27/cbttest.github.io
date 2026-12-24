@@ -151,6 +151,8 @@ function render(){
   $('opsi').innerHTML=opsiUrut[q].map((o,j)=>`<button class="opsi ${jawab[q]===o?'on':''}" data-n="${o}"><b>${'ABCDE'[j]}</b><span>${esc(s.o[o])}</span></button>`).join('');
   $('nomor').innerHTML=urut.map((x,n)=>`<button data-i="${n}" class="${n===i?'kini ':''}${x in ragu?'ragu':x in jawab?'isi':''}">${n+1}</button>`).join('');
   $('prog').textContent=`${t} / ${N} soal`;
+  $('selesaiBtn').textContent=t<N?`Selesai Ujian (${N-t} belum dijawab)`:'Selesai Ujian';
+  $('selesaiBtn').classList.toggle('redup',t<N);
   $('barisi').style.width=`${t/N*100}%`;
   $('badgeRagu').hidden=!(q in ragu);
   $('ragu').classList.toggle('aktif',q in ragu);
@@ -173,11 +175,22 @@ $('ragu').addEventListener('click',()=>{ if(mengirim)return; const q=urut[i]; if
 $('selesaiBtn').addEventListener('click',tanya);
 async function tanya(){
   if(habisFlag) return kirim(true);
-  const kosong=ujian.soal.length-Object.keys(jawab).length, r=Object.keys(ragu).length;
-  const info=[kosong&&`${kosong} soal belum dijawab`,r&&`${r} soal masih ragu-ragu`].filter(Boolean).join(' dan ');
+  // semua soal wajib terjawab sebelum dikumpulkan manual (saat waktu habis tetap dikumpulkan otomatis)
+  const belum=urut.map((q,n)=>q in jawab?0:n+1).filter(Boolean);
+  if(belum.length){
+    const daftar=belum.length>12?belum.slice(0,12).join(', ')+', ...':belum.join(', ');
+    const ke=await konfirmasi({
+      judul:'Belum bisa mengakhiri ujian',
+      pesan:`Masih ada ${belum.length} soal yang belum dijawab:\nNomor ${daftar}.\nSemua soal harus dijawab sebelum ujian dikumpulkan.`,
+      ya:`Ke soal nomor ${belum[0]}`, batal:'Tutup', jenis:'bahaya'
+    });
+    if(ke) pindah(belum[0]-1);
+    return;
+  }
+  const r=Object.keys(ragu).length;
   const ya=await konfirmasi({
     judul:'Anda yakin akan mengakhiri ujian?',
-    pesan:(info?info+'.':'Semua soal sudah dijawab.')+'\nJawaban tidak bisa diubah setelah dikumpulkan.',
+    pesan:(r?`${r} soal masih ditandai ragu-ragu.`:'Semua soal sudah dijawab.')+'\nJawaban tidak bisa diubah setelah dikumpulkan.',
     centang:'Centang jika ingin menyelesaikan ujian',
     ya:'Selesaikan Ujian', batal:'Kembali'
   });
