@@ -1,6 +1,7 @@
 import {auth,db,cfg,$,esc,initializeApp,getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,onAuthStateChanged,doc,getDoc,setDoc,updateDoc,deleteDoc,getDocs,collection,collectionGroup,writeBatch,addDoc,serverTimestamp} from "./firebase.js";
 import {toast,konfirmasi,formDialog} from "./notif.js";
 const ADMIN=['admin@lonely.web.id','admins@lonely.web.id'];
+const GURU='guru@lonely.web.id'; // hanya boleh melihat Dashboard dan Hasil Ujian
 const emailDari=id=>{id=id.trim().toLowerCase();return id.includes('@')?id:`${id}@lonely.web.id`;};
 
 const LOGO='https://i.imgur.com/ztH8gA6.png'; // ganti dengan link imgur logo
@@ -22,7 +23,11 @@ $('pass').addEventListener('keydown',e=>{if(e.key==='Enter')$('masuk').click();}
 onAuthStateChanged(auth,async u=>{
   if(!u){$('login').hidden=false;$('app').hidden=true;return;}
   let ok=ADMIN.includes((u.email||'').toLowerCase()); if(!ok){try{ok=(await getDoc(doc(db,'admins',u.uid))).exists();}catch(e){}}
-  if(!ok){$('pesan').textContent='Akun '+u.email+' bukan admin.';await signOut(auth);return;}
+  const guru=!ok&&(u.email||'').toLowerCase()===GURU;
+  if(!ok&&!guru){$('pesan').textContent='Akun '+u.email+' bukan admin.';await signOut(auth);return;}
+  S.peran=guru?'guru':'admin';
+  $('app').classList.toggle('peran-guru',guru);
+  document.querySelector('.adm').textContent=guru?'Guru':'Admin';
   $('login').hidden=true;$('app').hidden=false;
   await muat();tampil('dashboard');
 });
@@ -56,6 +61,7 @@ async function muatPeserta(){
   }catch(e){gagal(e);}
 }
 function tampil(v){
+  if(S.peran==='guru'&&!['dashboard','hasil'].includes(v))v='dashboard'; // guru: hanya dashboard & hasil
   S.view=v;
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
   document.querySelectorAll('#menu [data-v]').forEach(x=>x.classList.toggle('on',x.dataset.v===v));
@@ -291,7 +297,7 @@ function rHasil(){
   const l=S.peserta.filter(p=>p.kode===kode).map(p=>({...p,n:nilai(p),sl:!!p.selesai})).sort((a,b)=>b.n-a.n);
   const sl=l.filter(p=>p.sl),ns=sl.map(p=>p.n);
   $('hu-rekap').innerHTML=[[sl.length+'/'+l.length,'Selesai / Mulai'],[ns.length?Math.round(ns.reduce((a,b)=>a+b,0)/ns.length):0,'Rata-rata'],[ns.length?Math.max(...ns):0,'Tertinggi'],[ns.length?Math.min(...ns):0,'Terendah'],[sl.filter(p=>p.n>=kkm).length,'Lulus (KKM '+kkm+')']].map(([a,b])=>`<div class="st"><b>${a}</b><span>${b}</span></div>`).join('');
-  $('th').innerHTML='<tr><th>ID</th><th>Nama</th><th>Kelas</th><th>Nilai</th><th>Benar</th><th>Status</th><th></th></tr>'+(l.map(p=>`<tr><td>${esc(p.id||'')}</td><td>${esc(p.nama||'')}</td><td>${esc(p.kelas||'')}</td><td><b>${p.sl?p.n:'-'}</b></td><td>${p.sl?k.filter((x,i)=>(p.jawab||{})[i]===x).length+'/'+k.length:'-'}</td><td>${!p.sl?'Mengerjakan':p.n>=kkm?'Lulus':'Tidak lulus'}${p.otomatis?' (waktu habis)':''}</td><td><button class="btn bahaya kecil" data-u="${esc(p.uid)}">Reset</button></td></tr>`).join('')||'<tr><td colspan="7">Belum ada peserta.</td></tr>');
+  $('th').innerHTML='<tr><th>ID</th><th>Nama</th><th>Kelas</th><th>Nilai</th><th>Benar</th><th>Status</th><th></th></tr>'+(l.map(p=>`<tr><td>${esc(p.id||'')}</td><td>${esc(p.nama||'')}</td><td>${esc(p.kelas||'')}</td><td><b>${p.sl?p.n:'-'}</b></td><td>${p.sl?k.filter((x,i)=>(p.jawab||{})[i]===x).length+'/'+k.length:'-'}</td><td>${!p.sl?'Mengerjakan':p.n>=kkm?'Lulus':'Tidak lulus'}${p.otomatis?' (waktu habis)':''}</td><td>${S.peran==='guru'?'':`<button class="btn bahaya kecil" data-u="${esc(p.uid)}">Reset</button>`}</td></tr>`).join('')||'<tr><td colspan="7">Belum ada peserta.</td></tr>');
 }
 $('hu-ujian').addEventListener('change',rHasil);
 $('segar').addEventListener('click',async()=>{toast('Memuat hasil terbaru...');await muatPeserta();rHasil();toast('Data diperbarui.');});
