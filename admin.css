@@ -63,3 +63,4 @@ th{color:var(--muted)}
 }
 .gth{display:block;max-width:220px;max-height:140px;margin:6px 0;border-radius:8px;border:1px solid rgba(160,190,255,.4);background:#fff}
 .gprev{display:block;max-width:100%;max-height:200px;margin:6px 0;border-radius:10px;background:#fff}
+.peran-guru #menu [data-v="soal"],.peran-guru #menu [data-v="ujian"],.peran-guru #menu [data-v="peserta"],.peran-guru #menu [data-v="kisi"],.peran-guru #menu [data-v="set"]{display:none}
