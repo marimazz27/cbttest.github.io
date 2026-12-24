@@ -79,7 +79,7 @@ $('mulai').addEventListener('click', async () => {
     ujian=u.data();
     ref=doc(db,'exams',kode,'peserta',user.uid);
     const p=await getDoc(ref);
-    if(p.exists()&&p.data().selesai) return tamat();
+    if(p.exists()&&p.data().selesai) return tamat('Kamu sudah menyelesaikan ujian ini. Jawaban sudah tersimpan.');
     ctx={user,kode,id,nama,kelas,lanjut:p.exists()};
     isiCek(); $('masuk').hidden=true; $('cek').hidden=false; window.scrollTo(0,0);
   }catch(e){
@@ -116,7 +116,7 @@ $('mulaiUjian').addEventListener('click', async () => {
     if(!p.exists()) await setDoc(ref,{id,nama,kelas,jawab:{},mulai:serverTimestamp(),selesai:null});
     else if(p.data().selesai) return tamat();
     // ping = jam server, biar jam HP yang ngaco tidak berpengaruh
-    try{ await updateDoc(ref,{ping:serverTimestamp()}); }catch(e){ if(e.code==='permission-denied'){ try{ await updateDoc(ref,{selesai:serverTimestamp(),otomatis:true}); }catch(_){} return tamat('Waktu ujian sudah habis. Jawaban kamu sudah dikumpulkan.'); } throw e; }
+    try{ await updateDoc(ref,{ping:serverTimestamp()}); }catch(e){ if(e.code==='permission-denied'){ try{ await updateDoc(ref,{selesai:serverTimestamp(),otomatis:true}); }catch(_){} return tamat('Waktu ujian sudah habis. Jawaban kamu sudah dikumpulkan.','Waktu Habis'); } throw e; }
     const d=(await getDoc(ref)).data();
     jawab=d.jawab; ragu=d.ragu||{};
     habis=Date.now()+ujian.durasi*60000-(d.ping.toMillis()-d.mulai.toMillis());
@@ -212,7 +212,7 @@ async function kirim(otomatis){
         if(e.code!=='permission-denied'||Date.now()<habis-1000) throw e;
         await updateDoc(ref,{selesai:serverTimestamp(),otomatis:true});
       }
-      return tamat(otomatis?'Waktu habis. Jawaban kamu sudah dikumpulkan otomatis.':undefined);
+      return tamat(otomatis?'Waktu habis. Jawaban kamu sudah dikumpulkan otomatis.':undefined,otomatis?'Waktu Habis':undefined);
     }catch(e){
       console.error(e);
       $('status').textContent=`Gagal mengumpulkan (${e.code||e.message}). Mencoba lagi...`;
@@ -231,4 +231,7 @@ function waktu(){
 }
 // saat tab/HP aktif lagi, cek waktu langsung (timer ditahan browser saat layar mati)
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&habis&&!mengirim) waktu(); });
-function tamat(m){clearInterval(tik); $('masuk').hidden=$('cek').hidden=$('kisi').hidden=$('ujian').hidden=true; if(m)$('selesai').textContent=m; $('selesai').hidden=false;}
+function tamat(m,judul){clearInterval(tik); $('masuk').hidden=$('cek').hidden=$('kisi').hidden=$('ujian').hidden=true; if(m)$('selesaiPesan').textContent=m; if(judul)$('selesaiJudul').textContent=judul; $('selesai').hidden=false;}
+
+// kembali ke halaman login setelah ujian dikumpulkan / waktu habis (muat ulang supaya semua status bersih)
+$('kembaliLogin').addEventListener('click',async()=>{ try{ await signOut(auth); }catch(e){} location.reload(); });
