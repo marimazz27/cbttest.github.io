@@ -6,27 +6,32 @@ service cloud.firestore {
         request.auth.token.email in ['admin@lonely.web.id', 'admins@lonely.web.id']
         || exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
+    // guru: hanya boleh MELIHAT (dashboard dan hasil ujian), tidak bisa menulis apa pun
+    function staf() {
+      return admin() || (request.auth != null && request.auth.token.email == 'guru@lonely.web.id');
+    }
     match /admins/{uid} { allow read: if request.auth != null && request.auth.uid == uid; }
-    match /pengaturan/{d} { allow read, write: if admin(); }
+    match /pengaturan/{d} { allow read: if staf(); allow write: if admin(); }
     match /daftar/{kode} { allow read: if true; allow write: if admin(); }
     match /kisi/{id} { allow read: if true; allow write: if admin(); }
     match /gambar/{id} {
       allow get: if admin() || (request.auth != null && exists(/databases/$(database)/documents/users/$(request.auth.uid)));
       allow list, write: if admin();
     }
-    match /keys/{kode} { allow read, write: if admin(); }
+    match /keys/{kode} { allow read: if staf(); allow write: if admin(); }
     match /users/{uid} {
-      allow read: if admin() || request.auth.uid == uid;
+      allow read: if staf() || request.auth.uid == uid;
       allow write: if admin();
     }
-    match /{path=**}/peserta/{id} { allow read: if admin(); }
+    match /{path=**}/peserta/{id} { allow read: if staf(); }
     match /exams/{kode} {
-      allow get: if admin() || (request.auth != null
+      allow get: if staf() || (request.auth != null
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && resource.data.get('aktif', true) == true);
-      allow list, write: if admin();
+      allow list: if staf();
+      allow write: if admin();
       match /peserta/{uid} {
-        allow read: if admin() || request.auth.uid == uid;
+        allow read: if staf() || request.auth.uid == uid;
         allow delete: if admin();
         allow create: if request.auth.uid == uid
           && request.resource.data.mulai == request.time
