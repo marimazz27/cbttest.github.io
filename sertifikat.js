@@ -1,13 +1,21 @@
 // Membuat sertifikat PNG langsung di browser (canvas) dari templat sertifikat-bg.jpg
 const muat=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('Gagal memuat gambar'));i.src=src;});
 
+// nama file templat yang dicoba berurutan (jaga-jaga salah nama saat upload)
+const KANDIDAT=['sertifikat-bg.jpg','sertifikat-bg.png','sertifikat-bg.jpeg','sertifikat.jpg','sertifikat.png'];
+async function muatTemplat(){
+  for(const n of KANDIDAT){ try{ return await muat(n); }catch(e){} }
+  throw new Error('Templat sertifikat tidak ditemukan. Pastikan file sertifikat-bg.jpg ada di folder yang sama dengan index.html.');
+}
+
 export async function buatSertifikat({nama,tanggal,ttd}){
   try{ // pastikan font tulisan tangan siap (maks 2,5 detik), kalau gagal pakai font cadangan
     await Promise.race([Promise.all([document.fonts.load('700 100px "Dancing Script"'),document.fonts.load('800 30px "Plus Jakarta Sans"')]),new Promise(r=>setTimeout(r,2500))]);
   }catch(e){}
-  const bg=await muat('sertifikat-bg.jpg');
+  const bg=await muatTemplat();
   const c=document.createElement('canvas');c.width=bg.width;c.height=bg.height;
   const x=c.getContext('2d');x.drawImage(bg,0,0);
+  x.scale(bg.width/1536,bg.width/1536); // koordinat di bawah dihitung untuk lebar 1536, ukuran gambar lain otomatis menyesuaikan
   // nama peserta (otomatis mengecil kalau panjang)
   x.fillStyle='#14287a';x.textAlign='center';x.textBaseline='middle';
   let s=130;
