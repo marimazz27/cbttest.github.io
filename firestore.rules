@@ -13,6 +13,10 @@ service cloud.firestore {
     match /admins/{uid} { allow read: if request.auth != null && request.auth.uid == uid; }
     match /pengaturan/{d} { allow read: if staf(); allow write: if admin(); }
     match /daftar/{kode} { allow read: if true; allow write: if admin(); }
+    match /sertifikat/{id} {
+      allow get: if staf() || (request.auth != null && exists(/databases/$(database)/documents/users/$(request.auth.uid)));
+      allow write: if admin();
+    }
     match /kisi/{id} { allow read: if true; allow write: if admin(); }
     match /gambar/{id} {
       allow get: if admin() || (request.auth != null && exists(/databases/$(database)/documents/users/$(request.auth.uid)));
