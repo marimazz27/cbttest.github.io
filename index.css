@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&family=Dancing+Script:wght@700&display=swap');
 :root{--ink:#eaf1ff;--muted:#a9c0f0;--line:rgba(190,210,255,.55);--b1:#1f6bff;--b2:#0a2fd1;--tinta:#13245b}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -191,3 +191,8 @@ body.cbt::before{content:"";position:fixed;inset:0;pointer-events:none;
 #selesai p{margin:0;color:#d3e2ff}
 #kembaliLogin{width:100%;margin-top:18px;padding:14px;border-radius:999px;border:2px solid #6aa4ff;background:linear-gradient(180deg,var(--b1),var(--b2));
   color:#fff;font:800 .95rem 'Plus Jakarta Sans',sans-serif;cursor:pointer;box-shadow:0 0 22px rgba(40,100,255,.6)}
+
+
+#unduhSert{width:100%;margin-top:18px;padding:14px;border-radius:999px;border:2px solid #6cf0b0;background:linear-gradient(180deg,#2bd68f,#12a368);color:#fff;font:800 .95rem 'Plus Jakarta Sans',sans-serif;cursor:pointer;box-shadow:0 0 20px rgba(40,210,140,.45)}
+#unduhSert:disabled{opacity:.6}
+#kembaliLogin{margin-top:10px;background:rgba(30,60,190,.35);box-shadow:none}
