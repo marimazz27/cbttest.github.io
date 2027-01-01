@@ -313,7 +313,7 @@ $('csv').addEventListener('click',()=>{
 });
 
 /* ---------- pengaturan ---------- */
-function rSet(){$('p-sekolah').value=S.set.sekolah||'';$('p-kkm').value=S.set.kkm;$('p-umum').value=S.set.umum||'';}
+function rSet(){muatTtd();$('p-sekolah').value=S.set.sekolah||'';$('p-kkm').value=S.set.kkm;$('p-umum').value=S.set.umum||'';}
 $('p-simpan').addEventListener('click',async()=>{
   const v={sekolah:$('p-sekolah').value.trim()||'Online CBT',kkm:Math.min(100,Math.max(0,+$('p-kkm').value||70)),umum:$('p-umum').value.trim()};
   try{await setDoc(doc(db,'pengaturan','umum'),v);Object.assign(S.set,v);toast('Pengaturan tersimpan.');}catch(e){gagal(e);}
@@ -336,4 +336,53 @@ $('kk-list').addEventListener('click',async e=>{
   const b=e.target.closest('button[data-id]');if(!b)return;
   if(!await konfirmasi({judul:'Hapus kisi-kisi?',pesan:'Dihapus dari daftar saja, file di GitHub tidak ikut terhapus.',ya:'Hapus',jenis:'bahaya'}))return;
   try{await deleteDoc(doc(db,'kisi',b.dataset.id));S.kisi=S.kisi.filter(k=>k.id!==b.dataset.id);rKisi();toast('Dihapus.');}catch(err){gagal(err);}
+});
+
+/* ---------- tanda tangan sertifikat ---------- */
+const kv=$('ttd-kanvas'),cx=kv.getContext('2d');
+let gambar=false,adaGoresan=false,bb=null;
+cx.lineWidth=5;cx.lineCap='round';cx.lineJoin='round';cx.strokeStyle='#0a1a66';
+const titik=e=>{const r=kv.getBoundingClientRect();return [(e.clientX-r.left)*kv.width/r.width,(e.clientY-r.top)*kv.height/r.height];};
+const tandai=(x,y)=>{bb=bb?[Math.min(bb[0],x),Math.min(bb[1],y),Math.max(bb[2],x),Math.max(bb[3],y)]:[x,y,x,y];};
+kv.addEventListener('pointerdown',e=>{
+  gambar=true;adaGoresan=true;kv.setPointerCapture(e.pointerId);
+  const [x,y]=titik(e);cx.beginPath();cx.moveTo(x,y);cx.lineTo(x+.1,y+.1);cx.stroke();cx.beginPath();cx.moveTo(x,y);tandai(x,y);e.preventDefault();
+});
+kv.addEventListener('pointermove',e=>{
+  if(!gambar)return;const [x,y]=titik(e);cx.lineTo(x,y);cx.stroke();cx.beginPath();cx.moveTo(x,y);tandai(x,y);
+});
+['pointerup','pointercancel'].forEach(t=>kv.addEventListener(t,()=>{gambar=false;}));
+function bersihkan(){cx.clearRect(0,0,kv.width,kv.height);adaGoresan=false;bb=null;}
+$('ttd-hapus').addEventListener('click',bersihkan);
+function tampilTtd(d){
+  $('ttd-saat').innerHTML=d?'<img alt="Tanda tangan">':'<p>Belum ada tanda tangan tersimpan.</p>';
+  if(d)$('ttd-saat').firstChild.src=d;
+  $('ttd-lepas').hidden=!d;
+}
+async function muatTtd(){try{const s=await getDoc(doc(db,'sertifikat','umum'));tampilTtd(s.exists()?(s.data().ttd||''):'');}catch(e){tampilTtd('');}}
+async function simpanTtd(d){
+  try{await setDoc(doc(db,'sertifikat','umum'),{ttd:d,diperbarui:serverTimestamp()});tampilTtd(d);toast('Tanda tangan tersimpan.');}catch(e){gagal(e);}
+}
+$('ttd-simpan').addEventListener('click',()=>{
+  if(!adaGoresan||!bb)return toast('Gambar tanda tangan dulu di kotak.');
+  const p=12,x0=Math.max(0,bb[0]-p),y0=Math.max(0,bb[1]-p),w=Math.min(kv.width,bb[2]+p)-x0,h=Math.min(kv.height,bb[3]+p)-y0;
+  const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(kv,x0,y0,w,h,0,0,w,h);
+  simpanTtd(c.toDataURL('image/png'));bersihkan();
+});
+$('ttd-file').addEventListener('change',e=>{
+  const f=e.target.files[0];if(!f)return;
+  const u=URL.createObjectURL(f),im=new Image();
+  im.onerror=()=>toast('File bukan gambar yang bisa dibaca.');
+  im.onload=()=>{
+    let lebar=700,d;
+    do{const r=Math.min(1,lebar/im.width),c=document.createElement('canvas');c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);c.getContext('2d').drawImage(im,0,0,c.width,c.height);d=c.toDataURL('image/png');lebar-=150;}while(d.length>700000&&lebar>150);
+    URL.revokeObjectURL(u);
+    if(d.length>700000)return toast('Gambar terlalu besar, kecilkan dulu.');
+    simpanTtd(d);e.target.value='';
+  };
+  im.src=u;
+});
+$('ttd-lepas').addEventListener('click',async()=>{
+  if(!await konfirmasi({judul:'Hapus tanda tangan?',pesan:'Sertifikat peserta tidak akan memuat tanda tangan.',ya:'Hapus',jenis:'bahaya'}))return;
+  try{await setDoc(doc(db,'sertifikat','umum'),{ttd:'',diperbarui:serverTimestamp()});tampilTtd('');toast('Tanda tangan dihapus.');}catch(e){gagal(e);}
 });
