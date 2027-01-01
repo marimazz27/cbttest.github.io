@@ -133,6 +133,15 @@
           <label>Pengumuman di dashboard</label><textarea id="p-umum" rows="3"></textarea>
           <button id="p-simpan" class="btn">Simpan pengaturan</button>
         </div>
+        <div class="kt">
+          <h3>Tanda tangan sertifikat</h3>
+          <p class="pre">Gambar tanda tangan di kotak dengan jari, atau unggah gambarnya. Hasilnya muncul di sertifikat peserta, tepat di atas garis "Pembuat Website".</p>
+          <canvas id="ttd-kanvas" width="600" height="220"></canvas>
+          <div class="baris"><button id="ttd-hapus" class="btn sek">Bersihkan</button><button id="ttd-simpan" class="btn">Simpan tanda tangan</button></div>
+          <label>atau unggah gambar tanda tangan (PNG/JPG)</label><input id="ttd-file" type="file" accept="image/*">
+          <label>Tanda tangan tersimpan saat ini</label><div id="ttd-saat"></div>
+          <button id="ttd-lepas" class="btn bahaya kecil" hidden>Hapus tanda tangan tersimpan</button>
+        </div>
       </section>
     </main>
   </div>
