@@ -1,5 +1,6 @@
 import {auth,db,$,esc,signInWithEmailAndPassword,signOut,doc,getDoc,getDocs,collection,setDoc,updateDoc,serverTimestamp} from "./firebase.js";
 import {toast,konfirmasi,tutupDialog} from "./notif.js";
+import {unduhSertifikat} from "./sertifikat.js";
 const ADMIN='admin@lonely.web.id';
 const emailDari=id=>{id=id.trim().toLowerCase();return id.includes('@')?id:`${id}@lonely.web.id`;};
 const pesanAuth=e=>({'auth/invalid-credential':'ID atau sandi salah.','auth/invalid-login-credentials':'ID atau sandi salah.','auth/wrong-password':'ID atau sandi salah.','auth/user-not-found':'ID atau sandi salah.','auth/too-many-requests':'Terlalu banyak percobaan, tunggu beberapa menit.','auth/network-request-failed':'Koneksi bermasalah.','auth/operation-not-allowed':'Login Email/Password belum diaktifkan di Firebase.'}[e.code]||'Gagal masuk ('+(e.code||e.message)+').');
@@ -235,3 +236,17 @@ function tamat(m,judul){clearInterval(tik); $('masuk').hidden=$('cek').hidden=$(
 
 // kembali ke halaman login setelah ujian dikumpulkan / waktu habis (muat ulang supaya semua status bersih)
 $('kembaliLogin').addEventListener('click',async()=>{ try{ await signOut(auth); }catch(e){} location.reload(); });
+
+// sertifikat: nama + tanggal ujian + tanda tangan (diatur admin)
+$('unduhSert').addEventListener('click',async()=>{
+  const b=$('unduhSert'); b.disabled=true; b.textContent='Menyiapkan sertifikat...';
+  try{
+    const [p,s]=await Promise.all([getDoc(ref),getDoc(doc(db,'sertifikat','umum')).catch(()=>null)]);
+    const t=p.exists()&&p.data().mulai?p.data().mulai.toDate():new Date();
+    const tgl=[String(t.getDate()).padStart(2,'0'),String(t.getMonth()+1).padStart(2,'0'),t.getFullYear()].join('/');
+    const nama=namaPeserta||'Peserta';
+    await unduhSertifikat({nama,tanggal:tgl,ttd:s&&s.exists()?(s.data().ttd||''):''},'Sertifikat-'+nama.replace(/[^\w]+/g,'-')+'.png');
+    toast('Sertifikat berhasil diunduh.','ok');
+  }catch(e){ console.error(e); toast('Gagal membuat sertifikat. Coba lagi.','err'); }
+  b.disabled=false; b.textContent='Unduh Sertifikat';
+});
