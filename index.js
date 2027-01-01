@@ -247,6 +247,6 @@ $('unduhSert').addEventListener('click',async()=>{
     const nama=namaPeserta||'Peserta';
     await unduhSertifikat({nama,tanggal:tgl,ttd:s&&s.exists()?(s.data().ttd||''):''},'Sertifikat-'+nama.replace(/[^\w]+/g,'-')+'.png');
     toast('Sertifikat berhasil diunduh.','ok');
-  }catch(e){ console.error(e); toast('Gagal membuat sertifikat. Coba lagi.','err'); }
+  }catch(e){ console.error(e); toast('Gagal membuat sertifikat. '+(e&&e.message?e.message:'Coba lagi.'),'err'); }
   b.disabled=false; b.textContent='Unduh Sertifikat';
 });
